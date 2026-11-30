@@ -81,6 +81,7 @@ function weeklyReport() {
   } catch (e) { parts.push(`<p><b>Places:</b> ${esc(e.message)}</p>`); }
 
   // ---- Lightning watch (Xweather units) ----
+  try { if (typeof rateWeekly_ === 'function') parts.push(rateWeekly_(props, 7)); } catch (e) { parts.push(`<p><b>Ratings:</b> ${esc(e.message)}</p>`); }
   try { parts.push(wrLightning_(props, fmt)); } catch (e) { parts.push(`<p><b>Lightning watch:</b> ${esc(e.message)}</p>`); }
 
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1f252b;max-width:640px">
