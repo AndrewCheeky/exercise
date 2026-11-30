@@ -518,6 +518,8 @@
   // Switched on by data-tally="on" on that script tag, once the Apps Script has the tally route.
   const TALLY_URL = lwScript && lwScript.dataset.tally === 'on' ? lwScript.dataset.url.split('?')[0] : '';
   const tallied = new Set();
+  // For the feedback card (feedback.js): which island, mode and place the rating is about.
+  window.FB_CONTEXT = () => { const L = loc(); return {island: TERR, mode, place: L ? L.key : ''}; };
   function tally(kind) {
     const L = loc();
     if (!TALLY_URL || !L || /^(localhost|127\.)/.test(location.hostname)) return;
