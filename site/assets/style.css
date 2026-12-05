@@ -389,3 +389,9 @@ a{color:var(--orange)}
 .fullmoon b{color:var(--ink,inherit);font-weight:600;white-space:nowrap}
 .fullmoon{flex-wrap:wrap;row-gap:0}
 .fullmoon .moonpic{flex:0 0 auto}
+
+/* Plain-text forecast written at build time (shown until the live forecast loads; read by search engines) */
+.seo-today{background:var(--card,#fff);border-radius:18px;padding:16px 18px;margin:8px 0}
+.seo-today h2{font-size:18px;margin:0 0 8px}.seo-today p,.seo-today li{font-size:15px;line-height:1.45;margin:6px 0}
+.seo-today ul{padding-left:18px;margin:4px 0}.seo-today .seo-note{font-size:13px;color:var(--muted)}
+.places-covered{font-size:13px;opacity:.8}
