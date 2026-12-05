@@ -231,13 +231,57 @@ function swimLocation(loc, w, mar, today) {
 
 // One page per island. Jamaica is index.html; every other island gets <path>/index.html (e.g. cayman/),
 // built from the same page with its own name, hero photo and colours (style.css [data-territory=..]).
-async function islandPages() {
+const SITE_URL = 'https://active.islandsoutside.com/';
+const escH = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const shortDay = (date, tz) => new Intl.DateTimeFormat('en-GB', {timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short'}).format(new Date(date + 'T12:00:00Z'));
+
+// Plain-text forecast written into each island page at build time. Search engines (and anyone without
+// JavaScript) can read it straight away; for visitors the full interactive forecast replaces it.
+function seoSummary(code, t, locsT, generatedAt) {
+  const land = (t.defaultPlace && locsT.find(l => l.key === t.defaultPlace && l.sport !== 'swim')) || locsT.find(l => l.sport !== 'swim');
+  const swim = locsT.find(l => l.sport === 'swim' && l.type !== 'pool') || locsT.find(l => l.sport === 'swim');
+  if (!land || !land.days || !land.days.length) return '';
+  const d0 = land.days[0], win = (w, label, times) => {
+    const sc = w && w.scores && w.scores.mixed; if (!sc) return '';
+    const m = w.metrics || {};
+    const bits = [m.tempC != null ? `${Math.round(m.tempC)}°C` : '', m.pop != null ? `${m.pop}% chance of rain` : '', m.windKmh != null ? `wind ${m.windKmh} km/h` : ''].filter(Boolean).join(', ');
+    return `<li><b>${label} (${times}):</b> ${sc.index}/10. ${escH(sc.advice)}${bits ? ' ' + escH(bits) + '.' : ''}</li>`;
+  };
+  let html = `<div class="seo-today"><h2>${escH(t.name)} today: best time to run, ride or swim</h2>`;
+  html += `<p><b>${escH(land.name)}</b> (run, walk and ride), ${escH(shortDay(d0.date))}:</p><ul>` +
+    win(d0.windows.am, 'Morning', '4:30–7:00 AM') + win(d0.windows.pm, 'Evening', '4:30–6:30 PM') + '</ul>';
+  if (swim && swim.days && swim.days[0]) {
+    const w = swim.days[0].windows.am, sc = w && w.scores && w.scores.swim, sea = w && w.sea;
+    if (sc) html += `<p><b>${escH(swim.name)}</b> (swim), morning 5:30–8:00 AM: ${sc.index}/10. ${escH(sc.advice)}` +
+      (sea ? ` Waves ${sea.waveM} m, water ${Math.round(sea.seaTempC)}°C` : '') + (sc.rip ? `, rip risk ${escH(String(sc.rip).toLowerCase())}` : '') + '.</p>';
+  }
+  const next = land.days.slice(1, 5).map(d => `${shortDay(d.date)}: morning ${d.windows.am?.scores?.mixed?.index ?? '–'}/10, evening ${d.windows.pm?.scores?.mixed?.index ?? '–'}/10`);
+  if (next.length) html += `<p><b>Coming days at ${escH(land.name)}:</b> ${escH(next.join(' · '))}.</p>`;
+  html += `<p class="seo-note">Updated ${escH(new Intl.DateTimeFormat('en-GB', {timeZone: t.tz || TZ, dateStyle: 'medium', timeStyle: 'short'}).format(new Date(generatedAt)))} (${escH(t.name)} time). Turn on JavaScript for the full hour-by-hour forecast and every place.</p></div>`;
+  return html;
+}
+
+async function islandPages(result) {
   const base = await readFile('site/index.html', 'utf8');
   const exists = async f => { try { await access(resolve('site', f)); return true; } catch { return false; } };
   const links = Object.entries(TERRITORIES).map(([code, t]) => ({code, t}));
   const other = code => links.filter(l => l.code !== code).map(l => `<a href="${l.t.path ? l.t.path + '/' : './'}">${l.t.name}</a>`).join(' · ');
   for (const {code, t} of links) {
+    const locsT = result ? result.locations.filter(l => (l.territory || 'JM') === code) : [];
+    const url = SITE_URL + (t.path ? t.path + '/' : '');
+    const title = `${t.brand} We Outside: your best time to run, ride or swim in ${t.name}`;
+    const ld = {'@context': 'https://schema.org', '@graph': [
+      {'@type': 'Organization', '@id': 'https://islandsoutside.com/#org', name: 'One Caribbean We Outside', url: 'https://islandsoutside.com/', logo: SITE_URL + 'icon-512.png'},
+      {'@type': 'WebSite', '@id': SITE_URL + '#site', name: 'One Caribbean We Outside – Active', url: SITE_URL, publisher: {'@id': 'https://islandsoutside.com/#org'}, inLanguage: 'en'},
+      {'@type': 'WebPage', '@id': url, url, name: title, isPartOf: {'@id': SITE_URL + '#site'}, about: {'@type': 'Place', name: t.name},
+        description: `Morning and evening scores out of 10 for running, walking, cycling and swimming in ${t.name}: heat, rain, thunderstorms, wind, UV, air quality, sea conditions and the moon.`,
+        dateModified: result ? result.generatedAt : undefined}]};
+    const places = [...new Set(locsT.map(l => l.name))];
     let html = base.replace(/<html lang="en"[^>]*>/, `<html lang="en" data-territory="${code}" data-tz="${t.tz}">`)
+      .replace('</head>', `<link rel="canonical" href="${url}">\n<meta property="og:url" content="${url}">\n<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>\n</head>`)
+      .replace('<meta property="og:title" content="Your best time to run, ride or swim">', `<meta property="og:title" content="${escH(title)}">`)
+      .replace('<section class="windows" id="windows" aria-live="polite"></section>', `<section class="windows" id="windows" aria-live="polite">${result ? seoSummary(code, t, locsT, result.generatedAt) : ''}</section>`)
+      .replace('<!--ISLANDS-->', (places.length ? `<p class="places-covered">Forecasts for ${places.length} places in ${escH(t.name)}: ${escH(places.join(', '))}.</p>\n` : '') + '<!--ISLANDS-->')
       .replace(/Jamaica We Outside/g, `${t.brand} We Outside`).replace(/around Jamaica/g, `around ${t.name}`)
       .replace('JAMAICA <i>WE</i> <b>OUTSIDE</b>', `${t.brand.toUpperCase()} <i>WE</i> <b>OUTSIDE</b>`)
       .replace('aria-label="Jamaica We Outside home"', `aria-label="${t.brand} We Outside home"`)
@@ -339,7 +383,12 @@ async function main() {
   }
   Object.values(risk.regions).forEach(reg => Object.values(reg).forEach(hrs => hrs.sort((a, b) => a - b)));
   await writeFile(resolve(OUT, 'data', 'storm-risk.json'), JSON.stringify(risk));
-  await islandPages();
+  await islandPages(result);
+  // Sitemap and robots.txt so search engines find every island page (lastmod = this build).
+  const pages = Object.values(TERRITORIES).map(t => SITE_URL + (t.path ? t.path + '/' : '')).concat(['how-it-works.html', 'privacy.html', 'credits.html'].map(f => SITE_URL + f));
+  await writeFile(resolve(OUT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    pages.map((u, i) => `  <url><loc>${u}</loc><lastmod>${result.generatedAt}</lastmod><changefreq>${i < Object.keys(TERRITORIES).length ? 'hourly' : 'monthly'}</changefreq></url>`).join('\n') + '\n</urlset>\n');
+  await writeFile(resolve(OUT, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}sitemap.xml\n`);
   console.log(`WROTE ${resolve(OUT, 'data', 'forecast.json')} (${result.locations.length} locations)`);
 }
 
