@@ -13,10 +13,20 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: 20}
       - run: pip install -q requests playwright && python -m playwright install --with-deps chromium >/dev/null
-      - run: python scripts/audit_live.py
       - name: Lighthouse (mobile)
         run: |
           for u in https://islandsoutside.com/ https://active.islandsoutside.com/ https://active.islandsoutside.com/barbados/ https://marine.islandsoutside.com/; do
             npx -y lighthouse@12 "$u" --quiet --chrome-flags="--headless=new --no-sandbox" --only-categories=performance,accessibility,best-practices,seo --output=json --output-path=lh.json >/dev/null 2>&1 || { echo "LH $u failed"; continue; }
-            node -e 'const r=require("./lh.json");const c=r.categories;const a=r.audits;console.log("LH "+r.finalDisplayedUrl+" perf="+Math.round(c.performance.score*100)+" a11y="+Math.round(c.accessibility.score*100)+" bp="+Math.round(c["best-practices"].score*100)+" seo="+Math.round(c.seo.score*100)+" LCP="+a["largest-contentful-paint"].displayValue+" CLS="+a["cumulative-layout-shift"].displayValue+" TBT="+a["total-blocking-time"].displayValue);for(const k of ["performance","accessibility","best-practices","seo"]){for(const ref of c[k].auditRefs){const x=a[ref.id];if(ref.weight>0&&x.score!==null&&x.score<0.9)console.log("   - ["+k+"] "+x.title+(x.displayValue?" ("+x.displayValue+")":""))}}'
+            node -e 'const r=require("./lh.json");const a=r.audits;const c=r.categories;console.log("LH "+r.finalDisplayedUrl+" perf="+Math.round(c.performance.score*100)+" CLS="+a["cumulative-layout-shift"].displayValue+" LCP="+a["largest-contentful-paint"].displayValue+" TBT="+a["total-blocking-time"].displayValue);
+            const items=id=>((a[id]||{}).details||{}).items||[];
+            const sel=n=>n&&n.node?(n.node.selector+" | "+(n.node.snippet||"").slice(0,120)):JSON.stringify(n).slice(0,200);
+            for(const i of items("layout-shifts").slice(0,6))console.log("  SHIFT "+(i.score||"").toString().slice(0,5)+" "+sel(i));
+            for(const i of items("largest-contentful-paint-element"))for(const x of (i.items||[i]))console.log("  LCP "+sel(x)+" "+(x.phase||"")+" "+(x.timing||""));
+            for(const i of items("lcp-lazy-loaded"))console.log("  LCP-LAZY "+sel(i));
+            for(const i of items("render-blocking-resources"))console.log("  BLOCKING "+i.url+" "+Math.round(i.wastedMs||0)+"ms");
+            for(const i of items("bootup-time").slice(0,4))console.log("  JS-TIME "+i.url+" "+Math.round(i.total)+"ms");
+            for(const i of items("long-tasks").slice(0,4))console.log("  LONG "+i.url+" "+Math.round(i.duration)+"ms");
+            for(const i of items("color-contrast").slice(0,8))console.log("  CONTRAST "+sel(i));
+            for(const i of items("definition-list").slice(0,4))console.log("  DL "+sel(i));
+            for(const i of items("unsized-images").slice(0,6))console.log("  UNSIZED "+sel(i));'
           done
