@@ -400,7 +400,7 @@ a{color:var(--orange)}
 
 /* Keep room for the live forecast while it loads, so nothing jumps */
 .windows:empty{min-height:420px}
-.next[hidden]{display:flex;visibility:hidden;min-height:80px}
+.next[hidden]{display:flex!important;visibility:hidden;min-height:80px}
 
 /* Contrast: small text in the brand colour, the selected mode button and score pills */
 .more,.mini-show{color:var(--orange-text,var(--orange))}
