@@ -1,0 +1,22 @@
+name: Live site audit (temporary)
+on:
+  push:
+    branches: [site-audit]
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - run: pip install -q requests playwright && python -m playwright install --with-deps chromium >/dev/null
+      - run: python scripts/audit_live.py
+      - name: Lighthouse (mobile)
+        run: |
+          for u in https://islandsoutside.com/ https://active.islandsoutside.com/ https://active.islandsoutside.com/barbados/ https://marine.islandsoutside.com/; do
+            npx -y lighthouse@12 "$u" --quiet --chrome-flags="--headless=new --no-sandbox" --only-categories=performance,accessibility,best-practices,seo --output=json --output-path=lh.json >/dev/null 2>&1 || { echo "LH $u failed"; continue; }
+            node -e 'const r=require("./lh.json");const c=r.categories;const a=r.audits;console.log("LH "+r.finalDisplayedUrl+" perf="+Math.round(c.performance.score*100)+" a11y="+Math.round(c.accessibility.score*100)+" bp="+Math.round(c["best-practices"].score*100)+" seo="+Math.round(c.seo.score*100)+" LCP="+a["largest-contentful-paint"].displayValue+" CLS="+a["cumulative-layout-shift"].displayValue+" TBT="+a["total-blocking-time"].displayValue);for(const k of ["performance","accessibility","best-practices","seo"]){for(const ref of c[k].auditRefs){const x=a[ref.id];if(ref.weight>0&&x.score!==null&&x.score<0.9)console.log("   - ["+k+"] "+x.title+(x.displayValue?" ("+x.displayValue+")":""))}}'
+          done
