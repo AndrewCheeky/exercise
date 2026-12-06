@@ -247,7 +247,7 @@ function seoSummary(code, t, locsT, generatedAt) {
     const bits = [m.tempC != null ? `${Math.round(m.tempC)}°C` : '', m.pop != null ? `${m.pop}% chance of rain` : '', m.windKmh != null ? `wind ${m.windKmh} km/h` : ''].filter(Boolean).join(', ');
     return `<li><b>${label} (${times}):</b> ${sc.index}/10. ${escH(sc.advice)}${bits ? ' ' + escH(bits) + '.' : ''}</li>`;
   };
-  let html = `<div class="seo-today"><h2>${escH(t.name)} today: best time to run, ride or swim</h2>`;
+  let html = `<details class="seo-today"><summary><h2>${escH(t.name)} today, in words</h2></summary>`;
   html += `<p><b>${escH(land.name)}</b> (run, walk and ride), ${escH(shortDay(d0.date))}:</p><ul>` +
     win(d0.windows.am, 'Morning', '4:30–7:00 AM') + win(d0.windows.pm, 'Evening', '4:30–6:30 PM') + '</ul>';
   if (swim && swim.days && swim.days[0]) {
@@ -257,7 +257,7 @@ function seoSummary(code, t, locsT, generatedAt) {
   }
   const next = land.days.slice(1, 5).map(d => `${shortDay(d.date)}: morning ${d.windows.am?.scores?.mixed?.index ?? '–'}/10, evening ${d.windows.pm?.scores?.mixed?.index ?? '–'}/10`);
   if (next.length) html += `<p><b>Coming days at ${escH(land.name)}:</b> ${escH(next.join(' · '))}.</p>`;
-  html += `<p class="seo-note">Updated ${escH(new Intl.DateTimeFormat('en-GB', {timeZone: t.tz || TZ, dateStyle: 'medium', timeStyle: 'short'}).format(new Date(generatedAt)))} (${escH(t.name)} time). Turn on JavaScript for the full hour-by-hour forecast and every place.</p></div>`;
+  html += `<p class="seo-note">Updated ${escH(new Intl.DateTimeFormat('en-GB', {timeZone: t.tz || TZ, dateStyle: 'medium', timeStyle: 'short'}).format(new Date(generatedAt)))} (${escH(t.name)} time). Turn on JavaScript for the full hour-by-hour forecast and every place.</p></details>`;
   return html;
 }
 
@@ -280,7 +280,7 @@ async function islandPages(result) {
     let html = base.replace(/<html lang="en"[^>]*>/, `<html lang="en" data-territory="${code}" data-tz="${t.tz}">`)
       .replace('</head>', `<link rel="canonical" href="${url}">\n<meta property="og:url" content="${url}">\n<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>\n</head>`)
       .replace('<meta property="og:title" content="Your best time to run, ride or swim">', `<meta property="og:title" content="${escH(title)}">`)
-      .replace('<section class="windows" id="windows" aria-live="polite"></section>', `<section class="windows" id="windows" aria-live="polite">${result ? seoSummary(code, t, locsT, result.generatedAt) : ''}</section>`)
+      .replace('<!--SEO-->', result ? seoSummary(code, t, locsT, result.generatedAt) : '')
       .replace('<!--ISLANDS-->', (places.length ? `<p class="places-covered">Forecasts for ${places.length} places in ${escH(t.name)}: ${escH(places.join(', '))}.</p>\n` : '') + '<!--ISLANDS-->')
       .replace(/Jamaica We Outside/g, `${t.brand} We Outside`).replace(/around Jamaica/g, `around ${t.name}`)
       .replace('JAMAICA <i>WE</i> <b>OUTSIDE</b>', `${t.brand.toUpperCase()} <i>WE</i> <b>OUTSIDE</b>`)
@@ -384,6 +384,20 @@ async function main() {
   Object.values(risk.regions).forEach(reg => Object.values(reg).forEach(hrs => hrs.sort((a, b) => a - b)));
   await writeFile(resolve(OUT, 'data', 'storm-risk.json'), JSON.stringify(risk));
   await islandPages(result);
+  // Canonical, share and structured-data tags for the smaller pages too.
+  for (const f of ['how-it-works.html', 'privacy.html', 'credits.html']) {
+    const file = resolve(OUT, f); let h; try { h = await readFile(file, 'utf8'); } catch { continue; }
+    if (h.includes('rel="canonical"')) continue;
+    const title = (h.match(/<title>([^<]*)<\/title>/) || [])[1] || 'One Caribbean We Outside';
+    const desc = (h.match(/<meta name="description" content="([^"]*)"/) || [])[1] || '';
+    const ld = {'@context': 'https://schema.org', '@type': 'WebPage', '@id': SITE_URL + f, url: SITE_URL + f, name: title, description: desc,
+      isPartOf: {'@type': 'WebSite', '@id': SITE_URL + '#site', name: 'One Caribbean We Outside – Active', url: SITE_URL}};
+    h = h.replace('</head>', [`<link rel="canonical" href="${SITE_URL + f}">`, '<meta property="og:type" content="article">', '<meta property="og:site_name" content="One Caribbean We Outside">',
+      `<meta property="og:title" content="${escH(title)}">`, `<meta property="og:description" content="${escH(desc)}">`, `<meta property="og:url" content="${SITE_URL + f}">`,
+      `<meta property="og:image" content="${SITE_URL}share-card.png">`, '<meta name="twitter:card" content="summary_large_image">',
+      `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`].join('\n') + '\n</head>');
+    await writeFile(file, h);
+  }
   // Sitemap and robots.txt so search engines find every island page (lastmod = this build).
   const pages = Object.values(TERRITORIES).map(t => SITE_URL + (t.path ? t.path + '/' : '')).concat(['how-it-works.html', 'privacy.html', 'credits.html'].map(f => SITE_URL + f));
   await writeFile(resolve(OUT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +

@@ -264,7 +264,7 @@
     tiles = tiles.filter(Boolean);
     tiles.forEach(t => { if (!keys.includes(t.dataset.key)) t.classList.add('extra'); });
     const flagged = tiles.some(t => t.classList.contains('flag'));
-    const grid = el('dl', {class: 'stats' + (flagged ? '' : ' none-flagged')}, ...tiles);
+    const grid = el('div', {class: 'stats' + (flagged ? '' : ' none-flagged')}, ...tiles);
     const val = t => { const dd = t.querySelector('dd'); return dd ? (dd.firstChild && dd.firstChild.nodeType === 3 ? dd.firstChild.textContent : dd.textContent).trim() : ''; };
     const summary = keys.map(k => tiles.find(t => t.dataset.key === k)).filter(t => t && !t.classList.contains('flag'))
       .map(t => `${t.querySelector('dt').textContent} ${val(t)}`);

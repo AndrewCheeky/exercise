@@ -1,5 +1,5 @@
 :root{
-  --orange:#fc4c02;--orange-2:#ff7a33;--orange-soft:#fff1ea;
+  --orange:#fc4c02;--orange-text:#c63a00;--orange-2:#ff7a33;--orange-soft:#fff1ea;
   --ink:#242428;--ink-2:#4a4a52;--muted:#6d6d78;--line:#e6e6eb;--bg:#f6f6f8;--card:#fff;
   --go:#1f9d55;--go-soft:#e7f6ee;--caution:#e08a00;--caution-soft:#fff4e0;--avoid:#d63b2f;--avoid-soft:#fdebea;
   --radius:18px;--shadow:0 1px 2px rgba(20,20,30,.05),0 8px 24px rgba(20,20,30,.06);
@@ -168,7 +168,7 @@ a{color:var(--orange)}
 .table-wrap{overflow-x:auto}
 
 /* ---------- Island colour schemes (one page per island) ---------- */
-[data-territory="KY"]{--orange:#0077b6;--orange-2:#26b5d9;--orange-soft:#e6f5fb;--ink:#14303f}
+[data-territory="KY"]{--orange:#0077b6;--orange-text:#0077b6;--orange-2:#26b5d9;--orange-soft:#e6f5fb;--ink:#14303f}
 [data-territory="KY"] .hero{background:#0b3a53}
 [data-territory="KY"] .brand i{color:#bfe9f5}
 [data-territory="KY"] .greeting,[data-territory="KY"] .next em{color:#bfe9f5}
@@ -201,7 +201,7 @@ a{color:var(--orange)}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* Barbados: ultramarine and gold */
-[data-territory="BB"]{--orange:#1f45b5;--orange-2:#ffc726;--orange-soft:#eaf0ff;--ink:#16224a}
+[data-territory="BB"]{--orange:#1f45b5;--orange-text:#1f45b5;--orange-2:#ffc726;--orange-soft:#eaf0ff;--ink:#16224a}
 [data-territory="BB"] .hero{background:#0f2a6b}
 [data-territory="BB"] .brand i,[data-territory="BB"] .greeting,[data-territory="BB"] .next em{color:#ffe08a}
 [data-territory="BB"] .foot{background:#0f2a6b}
@@ -209,7 +209,7 @@ a{color:var(--orange)}
 [data-territory="BB"] .sport button[aria-pressed="true"]{box-shadow:0 4px 14px rgba(31,69,181,.45)}
 [data-territory="BB"] .brand-dot{background:#ffc726;box-shadow:0 0 0 4px rgba(255,199,38,.35)}
 /* Trinidad and Tobago: red, white and black */
-[data-territory="TT"]{--orange:#c8102e;--orange-2:#ff4d5e;--orange-soft:#fdecee;--ink:#1d1d20}
+[data-territory="TT"]{--orange:#c8102e;--orange-text:#c8102e;--orange-2:#ff4d5e;--orange-soft:#fdecee;--ink:#1d1d20}
 [data-territory="TT"] .hero{background:#1a1a1a}
 [data-territory="TT"] .brand i,[data-territory="TT"] .greeting,[data-territory="TT"] .next em{color:#ffc9cf}
 [data-territory="TT"] .foot{background:#1a1a1a}
@@ -217,7 +217,7 @@ a{color:var(--orange)}
 [data-territory="TT"] .sport button[aria-pressed="true"]{box-shadow:0 4px 14px rgba(200,16,46,.45)}
 [data-territory="TT"] .brand-dot{background:#c8102e;box-shadow:0 0 0 4px rgba(255,255,255,.35)}
 /* Grenada: red, gold and green */
-[data-territory="GD"]{--orange:#007a5e;--orange-2:#fcd116;--orange-soft:#e6f4ef;--ink:#16302a}
+[data-territory="GD"]{--orange:#007a5e;--orange-text:#007a5e;--orange-2:#fcd116;--orange-soft:#e6f4ef;--ink:#16302a}
 [data-territory="GD"] .hero{background:#004d3a}
 [data-territory="GD"] .brand i,[data-territory="GD"] .greeting,[data-territory="GD"] .next em{color:#fce27a}
 [data-territory="GD"] .foot{background:#004d3a}
@@ -391,7 +391,18 @@ a{color:var(--orange)}
 .fullmoon .moonpic{flex:0 0 auto}
 
 /* Plain-text forecast written at build time (shown until the live forecast loads; read by search engines) */
-.seo-today{background:var(--card,#fff);border-radius:18px;padding:16px 18px;margin:8px 0}
+.seo-today{background:var(--card,#fff);border-radius:18px;padding:14px 18px;margin:18px 0 0;box-shadow:var(--shadow)}
+.seo-today summary{cursor:pointer;list-style:none}.seo-today summary::-webkit-details-marker{display:none}
+.seo-today summary h2{display:inline;font-size:16px}.seo-today summary::after{content:' ›';color:var(--muted)}.seo-today[open] summary::after{content:''}
 .seo-today h2{font-size:18px;margin:0 0 8px}.seo-today p,.seo-today li{font-size:15px;line-height:1.45;margin:6px 0}
 .seo-today ul{padding-left:18px;margin:4px 0}.seo-today .seo-note{font-size:13px;color:var(--muted)}
 .places-covered{font-size:13px;opacity:.8}
+
+/* Keep room for the live forecast while it loads, so nothing jumps */
+.windows:empty{min-height:420px}
+.next[hidden]{display:flex;visibility:hidden;min-height:58px}
+
+/* Contrast: small text in the brand colour, the selected mode button and score pills */
+.more,.mini-show{color:var(--orange-text,var(--orange))}
+.sport button[aria-pressed="true"]{background:var(--orange-text,var(--orange))}
+.pill.go{background:#187a42}.pill.caution{color:#242428}
