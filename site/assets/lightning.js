@@ -145,6 +145,9 @@
     const fresh = R && R.status === 'live' && Date.now() - updated < Math.max(STALE_MIN, every + 6) * 60000;
     if (!feed) s = {level: 'off', title: 'Checking for lightning…', text: ''};
     else if (!covered(ref)) s = {level: 'off', title: 'Lightning watch doesn\'t cover this area yet.', text: `Live lightning is checked around ${watchedNames()} only for now. Watch the sky and listen for thunder.`};
+    // Paused or suspended (for example the monthly lightning-data limit): show nothing rather than an "off" notice;
+    // the box comes back by itself when the watch runs again.
+    else if (R && (R.status === 'paused' || R.status === 'suspended')) { box.hidden = true; return; }
     else if (!fresh) s = {level: 'off', title: 'Lightning watch is off right now.',
       text: !R || R.status === 'unknown' ? 'It is starting up. The first check runs within 5 minutes.' : R.status === 'sleeping' ? 'It runs from 5 AM to 8 PM.' : R.status === 'suspended' || R.status === 'paused' ? `Live lightning for ${REGION_NAME[TERR] || 'this island'} is paused for now. Watch the sky and listen for thunder.` : 'Live lightning data isn\'t available at the moment.'};
     else s = assess(ref);
