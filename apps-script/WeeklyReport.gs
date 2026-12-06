@@ -71,13 +71,18 @@ function weeklyReport() {
   try {
     const all = wrTally_(props, 7);
     const places = all.filter(r => r[0].indexOf(' · Marine · ') < 0).map(r => r.slice(0, 4));
-    const banks = all.filter(r => r[0].indexOf(' · Marine · ') >= 0).map(r => [r[0].split(' · Marine · ')[1]].concat(r.slice(1, 3), r.slice(4, 8)));
+    const marine = all.filter(r => r[0].indexOf(' · Marine · ') >= 0);
+    const banks = marine.filter(r => !/ · all$/.test(r[0])).map(r => [r[0].split(' · Marine · ')[1]].concat(r.slice(1, 3), r.slice(4, 9)));
+    const fromMail = marine.reduce((n, r) => n + (Number(r[8]) || 0), 0);
+    const mailButton = marine.filter(r => / · all$/.test(r[0])).reduce((n, r) => n + (Number(r[8]) || 0), 0);
     parts.push('<h3 style="margin:18px 0 6px">Most-used places (Active)</h3>' + (places.length
       ? wrTable_(['Place', 'Opened', 'Picked', 'Mode switches'], places.slice(0, 15))
       : '<p>No place counts yet.</p>'));
     parts.push('<h3 style="margin:18px 0 6px">Most-viewed banks (Marine)</h3>' + (banks.length
-      ? wrTable_(['Bank', 'Opened', 'Picked', 'Live forecast', 'Hour table', 'Tomorrow', 'Saved'], banks.slice(0, 15))
+      ? wrTable_(['Bank', 'Opened', 'Picked', 'Live forecast', 'Hour table', 'Tomorrow', 'Saved', 'From email'], banks.slice(0, 15))
       : '<p>No bank counts yet.</p>'));
+    parts.push(`<p style="margin:10px 0"><b>From the email:</b> ${fromMail} visit${fromMail === 1 ? '' : 's'} to the Marine site this week` +
+      (fromMail ? ` (${mailButton} from the main button, ${fromMail - mailButton} from tapping a bank)` : '') + '.</p>');
   } catch (e) { parts.push(`<p><b>Places:</b> ${esc(e.message)}</p>`); }
 
   // ---- Lightning watch (Xweather units) ----
@@ -138,16 +143,16 @@ function wrQuery_(token, account, host, from, to) {
     paths: pairs(a.paths, 'requestPath'), refs: pairs(a.refs, 'refererHost'), countries: pairs(a.countries, 'countryName'), devices: pairs(a.devices, 'deviceType')};
 }
 
-/** Tally totals for the last N days: [[label, opened, picked, mode, live, hours, tmrw, save], …] most used first. */
+/** Tally totals for the last N days: [[label, opened, picked, mode, live, hours, tmrw, save, mail], …] most used first. */
 function wrTally_(props, days) {
   const since = Utilities.formatDate(new Date(Date.now() - days * 86400000), WR.TZ, 'yyyy-MM-dd');
   const names = {JM: 'Jamaica', KY: 'Cayman', BB: 'Barbados', TT: 'Trinidad', GD: 'Grenada'};
   const totals = {};
-  const add = (t, m, p, c) => { if (t === 'XX') return; const k = `${names[t] || t} · ${m === 'swim' ? 'Swim' : m === 'marine' ? 'Marine' : 'Run & Ride'} · ${p}`; const r = totals[k] || [0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < 7; i++) r[i] += Number(c[i]) || 0; totals[k] = r; };
+  const add = (t, m, p, c) => { if (t === 'XX') return; const k = `${names[t] || t} · ${m === 'swim' ? 'Swim' : m === 'marine' ? 'Marine' : 'Run & Ride'} · ${p}`; const r = totals[k] || [0, 0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < 8; i++) r[i] += Number(c[i]) || 0; totals[k] = r; };
   const id = props.getProperty('TALLY_SHEET_ID');
   if (id) {
     const sh = SpreadsheetApp.openById(id).getSheetByName('Daily');
-    if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(7, Math.min(sh.getLastColumn(), 11))).getValues().forEach(r => {
+    if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(7, Math.min(sh.getLastColumn(), 12))).getValues().forEach(r => {
       const day = r[0] instanceof Date ? Utilities.formatDate(r[0], WR.TZ, 'yyyy-MM-dd') : String(r[0]);
       if (day >= since) add(r[1], r[2], r[3], r.slice(4));
     });
