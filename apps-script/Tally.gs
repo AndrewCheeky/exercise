@@ -11,6 +11,7 @@
  * Marine site (mode "marine", place = the bank), also:
  *   live – opened the live forecast · hours – opened the hour-by-hour table
  *   tmrw – chose tomorrow's 07:00–17:00 window · save – saved the bank as one of "your banks"
+ *   mail – arrived from the daily email (place = the bank tapped, or "all" for the main button)
  * Nothing about the person: no IP address, no ID, no cookie, no time of day. Counts are per day.
  *
  * Today's counts are kept in Script Properties; once a day they are written to a Google Sheet
@@ -29,11 +30,11 @@
 
 const TALLY = {
   TZ: 'America/Jamaica',
-  KINDS: ['open', 'pick', 'mode', 'live', 'hours', 'tmrw', 'save'],
+  KINDS: ['open', 'pick', 'mode', 'live', 'hours', 'tmrw', 'save', 'mail'],
   MODES: ['land', 'swim', 'marine'],
   MAX_KEYS: 300,                                  // places × modes per day (keeps the property small)
   SHEET_NAME: 'One Caribbean – place tally',
-  HEADER: ['Date', 'Island', 'Mode', 'Place', 'Opened', 'Picked', 'Mode switches', 'Live forecast', 'Hour table', 'Tomorrow', 'Saved'],
+  HEADER: ['Date', 'Island', 'Mode', 'Place', 'Opened', 'Picked', 'Mode switches', 'Live forecast', 'Hour table', 'Tomorrow', 'Saved', 'From email'],
 };
 
 /** Web app route: GET …/exec?action=tally&t=JM&m=land&p=cherry-gardens&k=pick */
@@ -137,7 +138,7 @@ function tallyReport(days) {
   const d = tallyToday_(props);
   Object.keys(d.c || {}).forEach(key => { const [t, m, p] = key.split('|'); add(t, m, p, d.c[key]); });
   const list = Object.keys(totals).map(k => [k].concat(totals[k])).sort((a, b) => (b[1] + b[2]) - (a[1] + a[2]));
-  console.log(`Last ${days} days – opened / picked / mode switches · marine: live / hours / tomorrow / saved (most used first):`);
-  list.slice(0, 60).forEach(r => console.log(`${r[0]}: ${r[1]} / ${r[2]} / ${r[3]}` + (r[0].indexOf('Marine') >= 0 ? ` · ${r[4]} / ${r[5]} / ${r[6]} / ${r[7]}` : '')));
+  console.log(`Last ${days} days – opened / picked / mode switches · marine: live / hours / tomorrow / saved / from email (most used first):`);
+  list.slice(0, 60).forEach(r => console.log(`${r[0]}: ${r[1]} / ${r[2]} / ${r[3]}` + (r[0].indexOf('Marine') >= 0 ? ` · ${r[4]} / ${r[5]} / ${r[6]}/ ${r[7]} / ${r[8]}` : '')));
   if (!list.length) console.log('No counts yet.');
 }
