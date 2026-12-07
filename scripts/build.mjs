@@ -7,6 +7,7 @@ import {createSign} from 'node:crypto';
 import {windowStats, goIndex, runScore, advice, band, aqiCategory, wbgtProxy, healthNotes} from './index-rules.mjs';
 import {marineWindow, seaScore, poolScore} from './swim-rules.mjs';
 import {moonForDay, nextFullMoon} from './moon.mjs';
+import {writeEvents} from './events.mjs';
 
 const TZ = 'America/Jamaica';
 const OUT = resolve(process.env.OUTPUT_DIR || '_site');
@@ -261,7 +262,7 @@ function seoSummary(code, t, locsT, generatedAt) {
   return html;
 }
 
-async function islandPages(result) {
+async function islandPages(result, evStrip = () => '') {
   const base = await readFile('site/index.html', 'utf8');
   const exists = async f => { try { await access(resolve('site', f)); return true; } catch { return false; } };
   const links = Object.entries(TERRITORIES).map(([code, t]) => ({code, t}));
@@ -281,6 +282,7 @@ async function islandPages(result) {
       .replace('</head>', `<link rel="canonical" href="${url}">\n<meta property="og:url" content="${url}">\n<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>\n</head>`)
       .replace('<meta property="og:title" content="Your best time to run, ride or swim">', `<meta property="og:title" content="${escH(title)}">`)
       .replace('<!--SEO-->', result ? seoSummary(code, t, locsT, result.generatedAt) : '')
+      .replace('<!--EVENTS-->', evStrip(code))
       .replace('<!--ISLANDS-->', (places.length ? `<p class="places-covered">Forecasts for ${places.length} places in ${escH(t.name)}: ${escH(places.join(', '))}.</p>\n` : '') + '<!--ISLANDS-->')
       .replace(/Jamaica We Outside/g, `${t.brand} We Outside`).replace(/around Jamaica/g, `around ${t.name}`)
       .replace('JAMAICA <i>WE</i> <b>OUTSIDE</b>', `${t.brand.toUpperCase()} <i>WE</i> <b>OUTSIDE</b>`)
@@ -383,7 +385,13 @@ async function main() {
   }
   Object.values(risk.regions).forEach(reg => Object.values(reg).forEach(hrs => hrs.sort((a, b) => a - b)));
   await writeFile(resolve(OUT, 'data', 'storm-risk.json'), JSON.stringify(risk));
-  await islandPages(result);
+  // Events calendar (approved events from the sheet's events tab): data/events.json, Events pages, "Coming up" strips.
+  let ev = {strip: () => '', pages: []};
+  try {
+    ev = await writeEvents({OUT, SITE_URL, TERRITORIES, result, todayIn, sheetId: SHEET_ID,
+      getToken: process.env.GOOGLE_SERVICE_ACCOUNT_JSON && !MOCK ? sheetToken : null});
+  } catch (e) { console.warn('EVENTS skipped:', e.message); }
+  await islandPages(result, ev.strip);
   // Canonical, share and structured-data tags for the smaller pages too.
   for (const f of ['how-it-works.html', 'privacy.html', 'credits.html']) {
     const file = resolve(OUT, f); let h; try { h = await readFile(file, 'utf8'); } catch { continue; }
@@ -399,9 +407,9 @@ async function main() {
     await writeFile(file, h);
   }
   // Sitemap and robots.txt so search engines find every island page (lastmod = this build).
-  const pages = Object.values(TERRITORIES).map(t => SITE_URL + (t.path ? t.path + '/' : '')).concat(['how-it-works.html', 'privacy.html', 'credits.html'].map(f => SITE_URL + f));
+  const pages = Object.values(TERRITORIES).map(t => SITE_URL + (t.path ? t.path + '/' : '')).concat(ev.pages, ['how-it-works.html', 'privacy.html', 'credits.html'].map(f => SITE_URL + f));
   await writeFile(resolve(OUT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-    pages.map((u, i) => `  <url><loc>${u}</loc><lastmod>${result.generatedAt}</lastmod><changefreq>${i < Object.keys(TERRITORIES).length ? 'hourly' : 'monthly'}</changefreq></url>`).join('\n') + '\n</urlset>\n');
+    pages.map((u, i) => `  <url><loc>${u}</loc><lastmod>${result.generatedAt}</lastmod><changefreq>${i < Object.keys(TERRITORIES).length ? 'hourly' : ev.pages.includes(u) ? 'daily' : 'monthly'}</changefreq></url>`).join('\n') + '\n</urlset>\n');
   await writeFile(resolve(OUT, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}sitemap.xml\n`);
   console.log(`WROTE ${resolve(OUT, 'data', 'forecast.json')} (${result.locations.length} locations)`);
 }
