@@ -120,7 +120,7 @@ function lightningFeed_(e) {
     updated: meta.updated || null,                // last successful poll (ISO)
     checked: meta.checked || null,                // last poll attempt (ISO)
     message: meta.message || '',
-    used: Number(props.getProperty('LW_USED') || 0),
+    used: lwUsed_(props),
     cap: lwCap_(props),
     now: new Date(nowSec * 1000).toISOString(),
     // [lat, lon, last strike (unix s), strikes in cell, any cloud-to-ground 1/0]
@@ -158,7 +158,7 @@ function lwPoll() {
         if (pausedUntil > now.getTime()) { lwMeta_(props, r, 'paused', 'Xweather data limit reached; trying again later.'); continue; }
         const hour = Number(Utilities.formatDate(now, R.tz, 'H'));
         if (hour < LW.START_HOUR || hour >= LW.END_HOUR) { lwMeta_(props, r, 'sleeping', 'Lightning watch runs 5 AM–8 PM.'); continue; }
-        const used = Number(props.getProperty('LW_USED') || 0), cap = lwCap_(props);
+        const used = lwUsed_(props), cap = lwCap_(props);
         if (used + R.circles.length > cap) { lwMeta_(props, r, 'paused', `Monthly limit reached (${used}/${cap}).`); continue; }
         // Active: lightning within 50 km of a watched place in the last 20 minutes → every 5 minutes.
         // Otherwise every 10 minutes, or about hourly when no rain or storms are forecast and none is around.
@@ -247,7 +247,7 @@ function lwMaybeThreats_(props, cells, now) {
     if (nearest <= LW.THREAT_KM && now5 <= then5 - LW.THREAT_APPROACH_KM && (!best || nearest < best.d)) best = {d: nearest, p, closer: then5 - now5};
   });
   if (!best) return;
-  const used = Number(props.getProperty('LW_USED') || 0);
+  const used = lwUsed_(props);
   if (used + LW.THREAT_COST > lwCap_(props)) return;
   props.setProperty('LW_THREAT_AT', String(now.getTime()));
   const res = lwFetchThreats_(props, best.p[1], best.p[2]);
@@ -400,7 +400,7 @@ function lwCheckNow_(props, q) {
     if (meta.every === 5) return {result: 'fast'};                       // already checking every 5 minutes
     const hKey = r + Utilities.formatDate(now, R.tz, 'yyyyMMddHH'), dKey = r + Utilities.formatDate(now, R.tz, 'yyyyMMdd');
     if ((c.hour[hKey] || 0) >= LW.CHECK_MAX_HOUR || (c.day[dKey] || 0) >= LW.CHECK_MAX_DAY) return {result: 'limit'};
-    const used = Number(props.getProperty('LW_USED') || 0);
+    const used = lwUsed_(props);
     if (used + 1 > lwCap_(props)) return {result: 'off'};
     // Record first, so a failed request still counts against the limits.
     c.list[id] = nowS;
@@ -551,8 +551,8 @@ function lwCharge_(props, res, code, j, fallback, bucket) {
     const e = Error('Xweather: ' + (j && j.error ? j.error.code + ' – ' + j.error.description : 'HTTP 429')); e.limit = true; throw e;
   }
   if (code >= 400) return;                       // Xweather doesn't charge for errors
-  const tokens = Number(h['x-cost-tokens']) || fallback;
-  props.setProperty('LW_USED', String(Number(props.getProperty('LW_USED') || 0) + tokens));
+  const tokens = Number(h['x-cost-tokens']) || Number(fallback) || 1;
+  props.setProperty('LW_USED', String(lwUsed_(props) + tokens));
   const remaining = h['x-ratelimit-remaining-period'];
   if (remaining != null && remaining !== '') {
     props.setProperty('LW_XW_REMAINING', remaining);
@@ -568,6 +568,21 @@ function lwCharge_(props, res, code, j, fallback, bucket) {
 }
 
 function lwCap_(props) { return Number(props.getProperty('LIGHTNING_MONTHLY_CAP') || LW.CAP_DEFAULT); }
+
+/** Units used this billing cycle. If the saved counter is ever not a number, it is rebuilt from the daily log
+ *  (days since the 9th) so the monthly limit check keeps working. */
+function lwUsed_(props) {
+  const v = Number(props.getProperty('LW_USED') || 0);
+  if (Number.isFinite(v)) return v;
+  const now = new Date();
+  const start = Utilities.formatDate(new Date(now.getTime() - (LW.CYCLE_DAY - 1) * 86400000), LW.TZ, 'yyyy-MM') + '-' + ('0' + LW.CYCLE_DAY).slice(-2);
+  let log = {}; try { log = JSON.parse(props.getProperty('LW_DAYLOG') || '{}'); } catch (e) {}
+  let total = 0;
+  Object.keys(log).filter(d => d >= start).forEach(d => Object.keys(log[d]).forEach(b => { const t = Number(log[d][b]); if (Number.isFinite(t)) total += t; }));
+  props.setProperty('LW_USED', String(total));
+  console.log('LW_USED was not a number; rebuilt from the daily log: ' + total);
+  return total;
+}
 
 /** The counter follows Xweather's billing cycle, which resets on the 9th (key = the month the cycle started in). */
 function lwRollMonth_(props, now) {
