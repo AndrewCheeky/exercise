@@ -170,3 +170,49 @@ function installWeeklyReportTrigger() {
   ScriptApp.newTrigger('weeklyReport').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(18).inTimezone(WR.TZ).create();
   console.log('Weekly report trigger installed: Sundays at about 6 PM Jamaica time.');
 }
+
+/**
+ * Run by hand: week-by-week visits for each site since it started (up to 16 weeks back), emailed to you.
+ * "Likely people" = page views from phones and tablets, plus desktop views from outside the US. Automated checks
+ * (site tests, recordings, search-engine tools) run on US desktop computers, so this leaves most of them out.
+ * It undercounts real US desktop visitors, so treat it as a floor, not an exact count.
+ */
+function siteReportSinceLaunch() {
+  const props = PropertiesService.getScriptProperties();
+  const token = (props.getProperty('CF_API_TOKEN') || '').trim(), account = (props.getProperty('CF_ACCOUNT_ID') || '').trim();
+  if (!token || !account) throw Error('Add CF_API_TOKEN and CF_ACCOUNT_ID in Script Properties');
+  const fmt = d => Utilities.formatDate(d, WR.TZ, 'd MMM');
+  const count = (host, from, to, extra) => {
+    const f = `{requestHost: "${host}", datetime_geq: "${from.toISOString()}", datetime_lt: "${to.toISOString()}"${extra || ''}}`;
+    const q = `query { viewer { accounts(filter: {accountTag: "${account}"}) { t: rumPageloadEventsAdaptiveGroups(filter: ${f}, limit: 1) { count } } } }`;
+    const j = JSON.parse(UrlFetchApp.fetch(WR.GQL, {method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: {Authorization: 'Bearer ' + token}, payload: JSON.stringify({query: q})}).getContentText());
+    if (j.errors && j.errors.length) throw Error(j.errors[0].message);
+    const t = ((j.data.viewer.accounts[0] || {}).t || [])[0];
+    return t ? t.count : 0;
+  };
+  const now = new Date(), parts = [], lines = [];
+  for (const [host, label] of WR.SITES) {
+    const rows = []; let total = 0, people = 0, quiet = 0;
+    for (let w = 0; w < 16; w++) {
+      const to = new Date(now.getTime() - w * 7 * 86400000), from = new Date(to.getTime() - 7 * 86400000);
+      let all, mob = null, abroad = null;
+      try { all = count(host, from, to); } catch (e) { rows.push([fmt(from) + ' – ' + fmt(to), 'error: ' + String(e.message).slice(0, 80), '', '']); break; }
+      if (!all) { if (++quiet >= 2) break; continue; }
+      quiet = 0;
+      try { mob = count(host, from, to, ', deviceType_neq: "desktop"'); abroad = count(host, from, to, ', deviceType: "desktop", countryName_neq: "US"'); } catch (e) {}
+      const likely = mob == null || abroad == null ? null : mob + abroad;
+      total += all; people += likely || 0;
+      rows.push([fmt(from) + ' – ' + fmt(to), all, likely == null ? '–' : likely, mob == null ? '–' : mob]);
+    }
+    rows.reverse();
+    parts.push(`<h3 style="margin:18px 0 6px">${label}</h3>` + (rows.length ? wrTable_(['Week', 'All page views', 'Likely people', 'Of which phones/tablets'], rows) : '<p>No visits recorded.</p>') +
+      `<p style="margin:6px 0">Total: ${total} page views, of which about ${people} likely people.</p>`);
+    lines.push(`${label}: ${total} page views, about ${people} likely people`);
+  }
+  console.log(lines.join('\n'));
+  MailApp.sendEmail({to: Session.getEffectiveUser().getEmail(), subject: 'One Caribbean We Outside – visits since launch',
+    htmlBody: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1f252b;max-width:640px"><h2 style="margin:0 0 4px">Visits since launch</h2>' +
+      '<p style="margin:0;color:#5b6570">"Likely people" = phone and tablet views, plus desktop views from outside the US. Automated tests run on US desktops, so they are left out. Real US desktop visitors are left out too, so this is a minimum.</p>' +
+      parts.join('') + '</div>'});
+}
