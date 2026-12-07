@@ -106,10 +106,12 @@ export async function writeEvents({OUT, SITE_URL, TERRITORIES, result, todayIn, 
       .replace(/{{HOME}}/g, t.path ? t.path + '/' : './').replace(/{{URL}}/g, url).replace(/{{FORM}}/g, escH(formUrl))
       .replace('{{LIST}}', list).replace('{{LD}}', JSON.stringify(ld).replace(/</g, '\\u003c'))
       .replace('{{FORMBTN}}', formUrl ? `<a class="ev-add" href="${escH(formUrl)}" target="_blank" rel="noopener">Add your event</a>` : '');
+    // An island with nothing coming up keeps its page (for visitors and organisers) but asks search engines not to list it yet.
+    const page = next.length ? html : html.replace('<link rel="canonical"', '<meta name="robots" content="noindex">\n<link rel="canonical"');
     const dir = resolve(OUT, t.path || '', 'events');
     await mkdir(dir, {recursive: true});
-    await writeFile(resolve(dir, 'index.html'), html);
-    pages.push(url);
+    await writeFile(resolve(dir, 'index.html'), page);
+    if (next.length) pages.push(url);
     console.log(`EVENTS PAGE ${t.path || ''}/events/ for ${t.name}: ${next.length} upcoming`);
   }
   // "Coming up" strip for an island's forecast page: the next three events within six weeks.
