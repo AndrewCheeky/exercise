@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" data-territory="{{CODE}}" data-tz="{{TZ}}">
+<head>
+<meta charset="utf-8">
+<base href="{{BASE}}">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Races, rides and swims in {{ISLAND}} | {{BRAND}} We Outside</title>
+<meta name="description" content="5Ks, 10Ks, half marathons, cycling, open-water swims and triathlons in {{ISLAND}}: dates, start times, places and registration, with the morning forecast for each one.">
+<link rel="canonical" href="{{URL}}">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="{{THEME}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="One Caribbean We Outside">
+<meta property="og:title" content="Races, rides and swims in {{ISLAND}}">
+<meta property="og:description" content="Every race, ride and swim we know of in {{ISLAND}}, with the forecast for race morning.">
+<meta property="og:url" content="{{URL}}">
+<meta property="og:image" content="https://active.islandsoutside.com/share-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="assets/style.css?v=3.25.0">
+<script type="application/ld+json">{{LD}}</script>
+</head>
+<body class="ev-page">
+<header class="ev-top">
+  <div class="wrap ev-top-in">
+    <a class="brand" href="{{HOME}}" aria-label="{{BRAND}} We Outside home"><img class="brand-flag" src="assets/flags/{{LC}}.svg" alt="" aria-hidden="true" width="28" height="19"><span>{{BRANDUP}} <i>WE</i> <b>OUTSIDE</b></span></a>
+    <nav class="ev-nav" aria-label="Site">
+      <a href="{{HOME}}">Forecast</a>
+      <a href="{{HOME}}events/" aria-current="page">Events</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap ev-main">
+  <h1>Races, rides and swims in {{ISLAND}}</h1>
+  <p class="ev-intro">5Ks, 10Ks, half marathons, cycling, open-water swims and triathlons. Tap a date to see what's on. Times are {{BRAND}} time; always check the organiser's page before you go.</p>
+
+  <div class="ev-filters" id="ev-filters" role="group" aria-label="Filter by sport" hidden></div>
+
+  <div class="ev-grid" id="ev-app" hidden>
+    <section class="ev-card ev-cal" aria-label="Calendar">
+      <div class="ev-month">
+        <button type="button" id="ev-prev" aria-label="Previous month">‹</button>
+        <h2 id="ev-month" aria-live="polite"></h2>
+        <button type="button" id="ev-next" aria-label="Next month">›</button>
+      </div>
+      <div class="ev-days" id="ev-days"></div>
+      <p class="ev-legend"><span class="ev-dot ev-run"></span>Running <span class="ev-dot ev-cycle"></span>Cycling <span class="ev-dot ev-swim"></span>Swimming <span class="ev-dot ev-multi"></span>Multi-sport</p>
+      <p class="ev-empty" id="ev-empty" hidden></p>
+    </section>
+    <aside class="ev-side">
+      <section class="ev-card" aria-live="polite">
+        <h2 id="ev-sel-h">Coming up</h2>
+        <div id="ev-sel"></div>
+      </section>
+    </aside>
+  </div>
+
+  <section class="ev-card ev-all">
+    <h2>All upcoming events</h2>
+    {{LIST}}
+  </section>
+
+  <section class="ev-card ev-band">
+    <div>
+      <h2>Organising a race, ride or swim?</h2>
+      <p>Send us the date, place and registration link. We check every event before it goes up. Clubs and federations welcome.</p>
+    </div>
+    {{FORMBTN}}
+  </section>
+  <p class="ev-src">Event details come from organisers, federations, clubs and news reports. "Closed competition" means it's for registered club, school or national athletes; spectators are usually welcome.</p>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>Forecast guidance only. Listen to your body, carry water, and be seen.</p>
+    <p class="foot-links"><a href="https://islandsoutside.com/">One Caribbean home</a> · <a href="{{HOME}}">{{BRAND}} forecast</a> · <a href="credits.html">Credits</a> · <a href="privacy.html">Privacy</a></p>
+    <p class="foot-copy">© One Caribbean We Outside</p>
+  </div>
+</footer>
+<script src="assets/events.js?v=1.0.0" data-tally="https://script.google.com/macros/s/AKfycbyFY483SYd2P772OZbtMiMTD6CUUuTwLFsJBm2GLxmxmZk2uBm9oUr2N2emOf41L1_CTw/exec" defer></script>
+<script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "e4891c7c4a344222b910ba16aee61b2a"}'></script>
+</body>
+</html>

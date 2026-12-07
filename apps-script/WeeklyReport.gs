@@ -70,7 +70,7 @@ function weeklyReport() {
   // ---- Places (anonymous tally) ----
   try {
     const all = wrTally_(props, 7);
-    const places = all.filter(r => r[0].indexOf(' · Marine · ') < 0).map(r => r.slice(0, 4));
+    const places = all.filter(r => r[0].indexOf(' · Marine · ') < 0 && r[0].indexOf(' · Events · ') < 0).map(r => r.slice(0, 4));
     const marine = all.filter(r => r[0].indexOf(' · Marine · ') >= 0);
     const banks = marine.filter(r => !/ · all$/.test(r[0])).map(r => [r[0].split(' · Marine · ')[1]].concat(r.slice(1, 3), r.slice(4, 9)));
     const fromMail = marine.reduce((n, r) => n + (Number(r[8]) || 0), 0);
@@ -86,6 +86,13 @@ function weeklyReport() {
   } catch (e) { parts.push(`<p><b>Places:</b> ${esc(e.message)}</p>`); }
 
   // ---- Lightning watch (Xweather units) ----
+  // ---- Events calendar (Events.gs) ----
+  try {
+    if (typeof evWeekly_ === 'function') {
+      const taps = wrTally_(props, 7).filter(r => r[0].indexOf(' · Events · ') >= 0).map(r => ({mode: 'events', place: r[0].split(' · Events · ')[1], count: r[9] || 0})).filter(r => r.count);
+      parts.push(evWeekly_(props, taps));
+    }
+  } catch (e) { parts.push(`<p><b>Events:</b> ${esc(e.message)}</p>`); }
   try { if (typeof rateWeekly_ === 'function') parts.push(rateWeekly_(props, 7)); } catch (e) { parts.push(`<p><b>Ratings:</b> ${esc(e.message)}</p>`); }
   try { parts.push(wrLightning_(props, fmt)); } catch (e) { parts.push(`<p><b>Lightning watch:</b> ${esc(e.message)}</p>`); }
 
@@ -148,11 +155,11 @@ function wrTally_(props, days) {
   const since = Utilities.formatDate(new Date(Date.now() - days * 86400000), WR.TZ, 'yyyy-MM-dd');
   const names = {JM: 'Jamaica', KY: 'Cayman', BB: 'Barbados', TT: 'Trinidad', GD: 'Grenada'};
   const totals = {};
-  const add = (t, m, p, c) => { if (t === 'XX') return; const k = `${names[t] || t} · ${m === 'swim' ? 'Swim' : m === 'marine' ? 'Marine' : 'Run & Ride'} · ${p}`; const r = totals[k] || [0, 0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < 8; i++) r[i] += Number(c[i]) || 0; totals[k] = r; };
+  const add = (t, m, p, c) => { if (t === 'XX') return; const k = `${names[t] || t} · ${m === 'swim' ? 'Swim' : m === 'marine' ? 'Marine' : m === 'events' ? 'Events' : 'Run & Ride'} · ${p}`; const r = totals[k] || [0, 0, 0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < 9; i++) r[i] += Number(c[i]) || 0; totals[k] = r; };
   const id = props.getProperty('TALLY_SHEET_ID');
   if (id) {
     const sh = SpreadsheetApp.openById(id).getSheetByName('Daily');
-    if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(7, Math.min(sh.getLastColumn(), 12))).getValues().forEach(r => {
+    if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(7, Math.min(sh.getLastColumn(), 13))).getValues().forEach(r => {
       const day = r[0] instanceof Date ? Utilities.formatDate(r[0], WR.TZ, 'yyyy-MM-dd') : String(r[0]);
       if (day >= since) add(r[1], r[2], r[3], r.slice(4));
     });

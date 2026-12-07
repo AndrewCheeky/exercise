@@ -12,6 +12,7 @@
  *   live – opened the live forecast · hours – opened the hour-by-hour table
  *   tmrw – chose tomorrow's 07:00–17:00 window · save – saved the bank as one of "your banks"
  *   mail – arrived from the daily email (place = the bank tapped, or "all" for the main button)
+ * Events pages (mode "events", place = the event id): reg – tapped Register or Details on an event
  * Nothing about the person: no IP address, no ID, no cookie, no time of day. Counts are per day.
  *
  * Today's counts are kept in Script Properties; once a day they are written to a Google Sheet
@@ -30,11 +31,11 @@
 
 const TALLY = {
   TZ: 'America/Jamaica',
-  KINDS: ['open', 'pick', 'mode', 'live', 'hours', 'tmrw', 'save', 'mail'],
-  MODES: ['land', 'swim', 'marine'],
+  KINDS: ['open', 'pick', 'mode', 'live', 'hours', 'tmrw', 'save', 'mail', 'reg'],
+  MODES: ['land', 'swim', 'marine', 'events'],
   MAX_KEYS: 300,                                  // places × modes per day (keeps the property small)
   SHEET_NAME: 'One Caribbean – place tally',
-  HEADER: ['Date', 'Island', 'Mode', 'Place', 'Opened', 'Picked', 'Mode switches', 'Live forecast', 'Hour table', 'Tomorrow', 'Saved', 'From email'],
+  HEADER: ['Date', 'Island', 'Mode', 'Place', 'Opened', 'Picked', 'Mode switches', 'Live forecast', 'Hour table', 'Tomorrow', 'Saved', 'From email', 'Register taps'],
 };
 
 /** Web app route: GET …/exec?action=tally&t=JM&m=land&p=cherry-gardens&k=pick */
@@ -130,7 +131,7 @@ function tallyReport(days) {
   const since = Utilities.formatDate(new Date(Date.now() - days * 86400000), TALLY.TZ, 'yyyy-MM-dd');
   const totals = {};
   const n = TALLY.KINDS.length;
-  const add = (t, m, p, c) => { if (t === 'XX') return; const key = `${t} · ${m === 'swim' ? 'Swim' : m === 'marine' ? 'Marine' : 'Run & Ride'} · ${p}`; const r = totals[key] || Array(n).fill(0); for (let i = 0; i < n; i++) r[i] += Number(c[i]) || 0; totals[key] = r; };
+  const add = (t, m, p, c) => { if (t === 'XX') return; const key = `${t} · ${m === 'swim' ? 'Swim' : m === 'marine' ? 'Marine' : m === 'events' ? 'Events' : 'Run & Ride'} · ${p}`; const r = totals[key] || Array(n).fill(0); for (let i = 0; i < n; i++) r[i] += Number(c[i]) || 0; totals[key] = r; };
   const sh = tallySheet_(props);
   const cols = Math.max(7, Math.min(sh.getLastColumn(), TALLY.HEADER.length));
   const vals = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, cols).getValues() : [];
