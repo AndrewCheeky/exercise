@@ -103,7 +103,7 @@ function wrLightning_(props, fmt) {
   const since = Utilities.formatDate(new Date(Date.now() - 7 * 86400000), WR.TZ, 'yyyy-MM-dd');
   const week = {}; let weekTotal = 0;
   Object.keys(log).filter(d => d > since).forEach(d => Object.keys(log[d]).forEach(b => { week[b] = (week[b] || 0) + log[d][b]; weekTotal += log[d][b]; }));
-  const used = Number(props.getProperty('LW_USED') || 0), cap = Number(props.getProperty('LIGHTNING_MONTHLY_CAP') || 14000);
+  const used = typeof lwUsed_ === 'function' ? lwUsed_(props) : Number(props.getProperty('LW_USED') || 0), cap = Number(props.getProperty('LIGHTNING_MONTHLY_CAP') || 14000);
   const remaining = props.getProperty('LW_XW_REMAINING'), until = Number(props.getProperty('LW_PAUSED_UNTIL') || 0);
   const n = v => Number(v).toLocaleString();
   const lines = [];
