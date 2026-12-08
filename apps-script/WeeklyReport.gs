@@ -333,7 +333,9 @@ function dashboardRoute_(e) {
   try {
     const r = wrBuildParts_(days);
     const range = days ? `${r.fmt(r.from)} – ${r.fmt(r.now)}` : 'Today so far, from midnight';
-    body = `<p style="margin:0;color:#5b6570">${range} · as of ${Utilities.formatDate(r.now, WR.TZ, 'h:mm a')} Jamaica time</p>` + r.parts.join('');
+    // Wide tables scroll sideways on a phone instead of being cut off.
+    body = `<p style="margin:0;color:#5b6570">${range} · as of ${Utilities.formatDate(r.now, WR.TZ, 'h:mm a')} Jamaica time</p>` +
+      r.parts.join('').replace(/<table/g, '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table').replace(/<\/table>/g, '</table></div>');
   } catch (err) { body = `<p><b>Error:</b> ${String(err.message).replace(/[&<>]/g, '')}</p>`; }
   const tab = (d, label) => `<a href="${base}${d}" target="_top" style="display:inline-block;padding:10px 14px;border-radius:999px;text-decoration:none;font-weight:700;${d === days ? 'background:#1f252b;color:#fff' : 'background:#e9edf0;color:#1f252b'}">${label}</a>`;
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1f252b;max-width:720px;margin:0 auto;padding:16px">
