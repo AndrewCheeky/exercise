@@ -8,6 +8,7 @@ import {windowStats, goIndex, runScore, advice, band, aqiCategory, wbgtProxy, he
 import {marineWindow, seaScore, poolScore} from './swim-rules.mjs';
 import {moonForDay, nextFullMoon} from './moon.mjs';
 import {writeEvents} from './events.mjs';
+import {writePlaces} from './places.mjs';
 
 const TZ = 'America/Jamaica';
 const OUT = resolve(process.env.OUTPUT_DIR || '_site');
@@ -238,7 +239,7 @@ const shortDay = (date, tz) => new Intl.DateTimeFormat('en-GB', {timeZone: 'UTC'
 
 // Plain-text forecast written into each island page at build time. Search engines (and anyone without
 // JavaScript) can read it straight away; for visitors the full interactive forecast replaces it.
-function seoSummary(code, t, locsT, generatedAt) {
+function seoSummary(code, t, locsT, generatedAt, placeLinks = '') {
   const land = (t.defaultPlace && locsT.find(l => l.key === t.defaultPlace && l.sport !== 'swim')) || locsT.find(l => l.sport !== 'swim');
   const swim = locsT.find(l => l.sport === 'swim' && l.type !== 'pool') || locsT.find(l => l.sport === 'swim');
   if (!land || !land.days || !land.days.length) return '';
@@ -248,7 +249,7 @@ function seoSummary(code, t, locsT, generatedAt) {
     const bits = [m.tempC != null ? `${Math.round(m.tempC)}°C` : '', m.pop != null ? `${m.pop}% chance of rain` : '', m.windKmh != null ? `wind ${m.windKmh} km/h` : ''].filter(Boolean).join(', ');
     return `<li><b>${label} (${times}):</b> ${sc.index}/10. ${escH(sc.advice)}${bits ? ' ' + escH(bits) + '.' : ''}</li>`;
   };
-  let html = `<details class="seo-today"><summary><h2>${escH(t.name)} today, in words</h2></summary>`;
+  let html = `<section class="seo-today" aria-labelledby="seo-today-h"><h2 id="seo-today-h">${escH(t.name)} today, in words</h2>`;
   html += `<p><b>${escH(land.name)}</b> (run, walk and ride), ${escH(shortDay(d0.date))}:</p><ul>` +
     win(d0.windows.am, 'Morning', '4:30–7:00 AM') + win(d0.windows.pm, 'Evening', '4:30–6:30 PM') + '</ul>';
   if (swim && swim.days && swim.days[0]) {
@@ -258,11 +259,11 @@ function seoSummary(code, t, locsT, generatedAt) {
   }
   const next = land.days.slice(1, 5).map(d => `${shortDay(d.date)}: morning ${d.windows.am?.scores?.mixed?.index ?? '–'}/10, evening ${d.windows.pm?.scores?.mixed?.index ?? '–'}/10`);
   if (next.length) html += `<p><b>Coming days at ${escH(land.name)}:</b> ${escH(next.join(' · '))}.</p>`;
-  html += `<p class="seo-note">Updated ${escH(new Intl.DateTimeFormat('en-GB', {timeZone: t.tz || TZ, dateStyle: 'medium', timeStyle: 'short'}).format(new Date(generatedAt)))} (${escH(t.name)} time). Turn on JavaScript for the full hour-by-hour forecast and every place.</p></details>`;
+  html += `<p class="seo-note">Updated ${escH(new Intl.DateTimeFormat('en-GB', {timeZone: t.tz || TZ, dateStyle: 'medium', timeStyle: 'short'}).format(new Date(generatedAt)))} (${escH(t.name)} time). Pick any place above for its hour-by-hour forecast.</p>${placeLinks}</section>`;
   return html;
 }
 
-async function islandPages(result, evStrip = () => '') {
+async function islandPages(result, evStrip = () => '', placeLinks = () => '') {
   const base = await readFile('site/index.html', 'utf8');
   const exists = async f => { try { await access(resolve('site', f)); return true; } catch { return false; } };
   const links = Object.entries(TERRITORIES).map(([code, t]) => ({code, t}));
@@ -281,7 +282,7 @@ async function islandPages(result, evStrip = () => '') {
     let html = base.replace(/<html lang="en"[^>]*>/, `<html lang="en" data-territory="${code}" data-tz="${t.tz}">`)
       .replace('</head>', `<link rel="canonical" href="${url}">\n<meta property="og:url" content="${url}">\n<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>\n</head>`)
       .replace('<meta property="og:title" content="Your best time to run, ride or swim">', `<meta property="og:title" content="${escH(title)}">`)
-      .replace('<!--SEO-->', result ? seoSummary(code, t, locsT, result.generatedAt) : '')
+      .replace('<!--SEO-->', result ? seoSummary(code, t, locsT, result.generatedAt, placeLinks(code)) : '')
       .replace('<!--EVENTS-->', evStrip(code))
       .replace('<!--ISLANDS-->', (places.length ? `<p class="places-covered">Forecasts for ${places.length} places in ${escH(t.name)}: ${escH(places.join(', '))}.</p>\n` : '') + '<!--ISLANDS-->')
       .replace(/Jamaica We Outside/g, `${t.brand} We Outside`).replace(/around Jamaica/g, `around ${t.name}`)
@@ -391,7 +392,10 @@ async function main() {
     ev = await writeEvents({OUT, SITE_URL, TERRITORIES, result, todayIn, sheetId: SHEET_ID,
       getToken: process.env.GOOGLE_SERVICE_ACCOUNT_JSON && !MOCK ? sheetToken : null});
   } catch (e) { console.warn('EVENTS skipped:', e.message); }
-  await islandPages(result, ev.strip);
+  // Place pages for a short list of places (data/place-pages.json), linked from each island page.
+  let pl = {pages: [], links: () => ''};
+  try { pl = await writePlaces({OUT, SITE_URL, TERRITORIES, result, evStrip: ev.strip}); } catch (e) { console.warn('PLACE PAGES skipped:', e.message); }
+  await islandPages(result, ev.strip, pl.links);
   // Canonical, share and structured-data tags for the smaller pages too.
   for (const f of ['how-it-works.html', 'privacy.html', 'credits.html']) {
     const file = resolve(OUT, f); let h; try { h = await readFile(file, 'utf8'); } catch { continue; }
@@ -407,9 +411,9 @@ async function main() {
     await writeFile(file, h);
   }
   // Sitemap and robots.txt so search engines find every island page (lastmod = this build).
-  const pages = Object.values(TERRITORIES).map(t => SITE_URL + (t.path ? t.path + '/' : '')).concat(ev.pages, ['how-it-works.html', 'privacy.html', 'credits.html'].map(f => SITE_URL + f));
+  const pages = Object.values(TERRITORIES).map(t => SITE_URL + (t.path ? t.path + '/' : '')).concat(ev.pages, pl.pages, ['how-it-works.html', 'privacy.html', 'credits.html'].map(f => SITE_URL + f));
   await writeFile(resolve(OUT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-    pages.map((u, i) => `  <url><loc>${u}</loc><lastmod>${result.generatedAt}</lastmod><changefreq>${i < Object.keys(TERRITORIES).length ? 'hourly' : ev.pages.includes(u) ? 'daily' : 'monthly'}</changefreq></url>`).join('\n') + '\n</urlset>\n');
+    pages.map((u, i) => `  <url><loc>${u}</loc><lastmod>${result.generatedAt}</lastmod><changefreq>${i < Object.keys(TERRITORIES).length ? 'hourly' : ev.pages.includes(u) || pl.pages.includes(u) ? 'daily' : 'monthly'}</changefreq></url>`).join('\n') + '\n</urlset>\n');
   await writeFile(resolve(OUT, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}sitemap.xml\n`);
   console.log(`WROTE ${resolve(OUT, 'data', 'forecast.json')} (${result.locations.length} locations)`);
 }

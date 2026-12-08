@@ -77,6 +77,17 @@
   const TERR = document.documentElement.dataset.territory || 'JM';
   let mode = store.get('jwa.mode', 'land') === 'swim' ? 'swim' : 'land';
   const placeKey = () => TERR === 'JM' ? (mode === 'swim' ? 'jwa.swimPlace' : 'rr.place') : `jwa.${TERR}.${mode}Place`;
+  // ?place=<key>&mode=swim|land (from a place page's "Hour by hour" link) opens that place and remembers it.
+  // An unknown key is harmless: the normal fallback picks the island's default place.
+  try {
+    const qs = new URLSearchParams(location.search), qp = qs.get('place');
+    if (qp && /^[a-z0-9-]{1,80}$/.test(qp)) {
+      const qm = qs.get('mode'); if (qm === 'swim' || qm === 'land') { mode = qm; store.set('jwa.mode', mode); }
+      store.set(placeKey(), qp);
+      qs.delete('place'); qs.delete('mode');
+      history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash);
+    }
+  } catch {}
   let data = null, place = store.get(placeKey(), ''), dayIdx = null, amOpen = false;   // dayIdx null = pick automatically
   let sport = mode === 'swim' ? 'swim' : 'mixed';
   // Swim mode can have its own hero photo per island (Jamaica: the National Aquatic Centre).
