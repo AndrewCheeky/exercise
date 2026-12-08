@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" data-territory="JM" data-tz="America/Jamaica">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Races, rides and swims in Jamaica | Jamaica We Outside</title>
+<meta name="description" content="5Ks, 10Ks, half marathons, cycling, open-water swims and triathlons in Jamaica: dates, start times, places and registration, with the morning forecast for each one.">
+<link rel="canonical" href="https://active.islandsoutside.com/events/">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#242428">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="One Caribbean We Outside">
+<meta property="og:title" content="Races, rides and swims in Jamaica">
+<meta property="og:description" content="Every race, ride and swim we know of in Jamaica, with the forecast for race morning.">
+<meta property="og:url" content="https://active.islandsoutside.com/events/">
+<meta property="og:image" content="https://active.islandsoutside.com/share-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="assets/style.css?v=3.26.0">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://active.islandsoutside.com/events/","url":"https://active.islandsoutside.com/events/","name":"Races, rides and swims in Jamaica","isPartOf":{"@type":"WebSite","@id":"https://active.islandsoutside.com/#site","name":"One Caribbean We Outside – Active","url":"https://active.islandsoutside.com/"}},{"@type":"SportsEvent","name":"Christmas Open Swimming Championships","startDate":"2026-12-17","endDate":"2026-12-20","eventStatus":"https://schema.org/EventScheduled","eventAttendanceMode":"https://schema.org/OfflineEventAttendanceMode","location":{"@type":"Place","name":"Kingston, 50 m pool","address":{"@type":"PostalAddress","addressCountry":"JM","addressRegion":"Jamaica"}},"description":"Swim meet","url":"https://asaj.com.jm/calendar/2026","sport":"Swimming"},{"@type":"SportsEvent","name":"JN Group Race for Hope 5K and Kids Fun Run","startDate":"2027-01-17","eventStatus":"https://schema.org/EventScheduled","eventAttendanceMode":"https://schema.org/OfflineEventAttendanceMode","location":{"@type":"Place","name":"Hope Gardens, St Andrew","address":{"@type":"PostalAddress","addressCountry":"JM","addressRegion":"Jamaica"}},"description":"5K run or walk, Kids Fun Run","url":"https://www.runningeventsja.com/","sport":"Running"},{"@type":"SportsEvent","name":"Ardenne Optima 5K Run/Walk (Centennial)","startDate":"2027-02-07","eventStatus":"https://schema.org/EventScheduled","eventAttendanceMode":"https://schema.org/OfflineEventAttendanceMode","location":{"@type":"Place","name":"Ardenne, Kingston","address":{"@type":"PostalAddress","addressCountry":"JM","addressRegion":"Jamaica"}},"description":"5K run or walk","url":"https://www.runningeventsja.com/","sport":"Running"},{"@type":"SportsEvent","name":"Kingston City Run: Marathon, Half, 10K and 5K","startDate":"2027-03-14","eventStatus":"https://schema.org/EventScheduled","eventAttendanceMode":"https://schema.org/OfflineEventAttendanceMode","location":{"@type":"Place","name":"Emancipation Park, Kingston","address":{"@type":"PostalAddress","addressCountry":"JM","addressRegion":"Jamaica"}},"description":"Marathon, half marathon, 10K, 5K walk/run","url":"https://www.active.com/kingston-kingston/running/distance-running-races/kingston-city-marathon-half-marathon-10k-and-5k-2027","sport":"Running"}]}</script>
+</head>
+<body class="ev-page">
+<header class="ev-top">
+  <div class="wrap ev-top-in">
+    <a class="brand" href="./" aria-label="Jamaica We Outside home"><img class="brand-flag" src="assets/flags/jm.svg" alt="" aria-hidden="true" width="28" height="19"><span>JAMAICA <i>WE</i> <b>OUTSIDE</b></span></a>
+    <nav class="ev-nav" aria-label="Site">
+      <a href="./">Forecast</a>
+      <a href="./events/" aria-current="page">Events</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap ev-main">
+  <h1>Races, rides and swims in Jamaica</h1>
+  <p class="ev-intro">5Ks, 10Ks, half marathons, cycling, open-water swims and triathlons. Tap a date to see what's on. Times are Jamaica time; always check the organiser's page before you go.</p>
+
+  <div class="ev-filters" id="ev-filters" role="group" aria-label="Filter by sport" hidden></div>
+
+  <div class="ev-grid" id="ev-app" hidden>
+    <section class="ev-card ev-cal" aria-label="Calendar">
+      <div class="ev-month">
+        <button type="button" id="ev-prev" aria-label="Previous month">‹</button>
+        <h2 id="ev-month" aria-live="polite"></h2>
+        <button type="button" id="ev-next" aria-label="Next month">›</button>
+      </div>
+      <div class="ev-days" id="ev-days"></div>
+      <p class="ev-legend"><span class="ev-dot ev-run"></span>Running <span class="ev-dot ev-cycle"></span>Cycling <span class="ev-dot ev-swim"></span>Swimming <span class="ev-dot ev-multi"></span>Multi-sport</p>
+      <p class="ev-empty" id="ev-empty" hidden></p>
+    </section>
+    <aside class="ev-side">
+      <section class="ev-card" aria-live="polite">
+        <h2 id="ev-sel-h">Coming up</h2>
+        <div id="ev-sel"></div>
+      </section>
+    </aside>
+  </div>
+
+  <section class="ev-card ev-all">
+    <h2>All upcoming events</h2>
+    <ol class="ev-list"><li class="ev-item" id="e16a48fd68d"><span class="ev-tag ev-swim">Swimming</span><span class="ev-tag ev-comp">Closed competition</span><h3>Christmas Open Swimming Championships</h3><p class="ev-when">Thu, 17 Dec 2026 – Sun 20 Dec</p><p class="ev-where">Kingston, 50 m pool</p><p><a href="https://asaj.com.jm/calendar/2026" rel="noopener" target="_blank">Details</a></p></li><li class="ev-item" id="eb769b0ab21"><span class="ev-tag ev-run">Running</span><h3>JN Group Race for Hope 5K and Kids Fun Run</h3><p class="ev-when">Sun, 17 Jan 2027 · 6:30 AM</p><p class="ev-where">Hope Gardens, St Andrew</p><p><a href="https://www.runningeventsja.com/" rel="noopener" target="_blank">Register</a></p></li><li class="ev-item" id="e9ef6bd12b4"><span class="ev-tag ev-run">Running</span><h3>Ardenne Optima 5K Run/Walk (Centennial)</h3><p class="ev-when">Sun, 7 Feb 2027 · 6:30 AM</p><p class="ev-where">Ardenne, Kingston</p><p><a href="https://www.runningeventsja.com/" rel="noopener" target="_blank">Register</a></p></li><li class="ev-item" id="e6df976e8bd"><span class="ev-tag ev-run">Running</span><h3>Kingston City Run: Marathon, Half, 10K and 5K</h3><p class="ev-when">Sun, 14 Mar 2027</p><p class="ev-where">Emancipation Park, Kingston</p><p><a href="https://www.active.com/kingston-kingston/running/distance-running-races/kingston-city-marathon-half-marathon-10k-and-5k-2027" rel="noopener" target="_blank">Register</a></p></li></ol>
+  </section>
+
+  <section class="ev-card ev-band">
+    <div>
+      <h2>Organising a race, ride or swim?</h2>
+      <p>Send us the date, place and registration link. We check every event before it goes up. Clubs and federations welcome.</p>
+    </div>
+    
+  </section>
+  <p class="ev-src">Event details come from organisers, federations, clubs and news reports. "Closed competition" means it's for registered club, school or national athletes; spectators are usually welcome.</p>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>Forecast guidance only. Listen to your body, carry water, and be seen.</p>
+    <p class="foot-links"><a href="https://islandsoutside.com/">One Caribbean home</a> · <a href="./">Jamaica forecast</a> · <a href="credits.html">Credits</a> · <a href="privacy.html">Privacy</a></p>
+    <p class="foot-copy">© One Caribbean We Outside</p>
+  </div>
+</footer>
+<script src="assets/events.js?v=1.0.0" data-tally="https://script.google.com/macros/s/AKfycbyFY483SYd2P772OZbtMiMTD6CUUuTwLFsJBm2GLxmxmZk2uBm9oUr2N2emOf41L1_CTw/exec" defer></script>
+<script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "e4891c7c4a344222b910ba16aee61b2a"}'></script>
+</body>
+</html>

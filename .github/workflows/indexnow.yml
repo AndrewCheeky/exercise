@@ -1,0 +1,31 @@
+name: IndexNow (tell Bing which pages changed)
+# Once a day, reads each site's sitemap and sends its pages to IndexNow, which passes them to Bing (and Yandex,
+# Seznam, Naver). Google does not use IndexNow. The key is public by design: Bing checks it against
+# https://<site>/a4f17dc01fcb7aa4d1cf37e4332786f7.txt, which each site serves.
+on:
+  schedule:
+    - cron: '37 12 * * *'   # 7:37 AM Jamaica, after the morning build
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send each site's pages
+        env:
+          KEY: a4f17dc01fcb7aa4d1cf37e4332786f7
+        run: |
+          fail=0
+          for host in active.islandsoutside.com marine.islandsoutside.com islandsoutside.com; do
+            if [ "$(curl -fsSL "https://$host/$KEY.txt" || true)" != "$KEY" ]; then echo "::warning::$host does not serve the key file yet – skipped"; continue; fi
+            urls=$(curl -fsSL "https://$host/sitemap.xml" | grep -o '<loc>[^<]*</loc>' | sed 's/<[^>]*>//g' | grep "^https://$host/" || true)
+            n=$(printf '%s\n' "$urls" | grep -c . || true)
+            [ "$n" -gt 0 ] || { echo "::warning::$host: no pages in sitemap"; continue; }
+            body=$(printf '%s\n' "$urls" | jq -R . | jq -s --arg h "$host" --arg k "$KEY" '{host:$h, key:$k, keyLocation:("https://"+$h+"/"+$k+".txt"), urlList:.}')
+            code=$(curl -s -o /tmp/r.txt -w '%{http_code}' -X POST https://api.indexnow.org/indexnow -H 'Content-Type: application/json; charset=utf-8' -d "$body")
+            echo "$host: $n pages → HTTP $code $(head -c 300 /tmp/r.txt)"
+            case "$code" in 200|202) ;; *) fail=1 ;; esac
+          done
+          exit $fail
