@@ -5,6 +5,7 @@
  *   • visits and page views for islandsoutside.com, active. and marine. (Cloudflare Web Analytics)
  *   • the most-visited island pages, where visitors came from, countries and phone vs computer
  *   • the most-used places (Active) and fishing banks (Marine) from the anonymous tally (Tally.gs)
+ *   • when people visit: views by time of day (Jamaica time), likely people only
  *   • lightning watch: Xweather units used in the last 7 days and this billing cycle (resets on the 9th)
  * It goes to the Google account that owns this script.
  *
@@ -65,6 +66,8 @@ function weeklyReport() {
     if (Object.keys(refs).length) parts.push('<h3 style="margin:18px 0 6px">Where visitors came from</h3>' + wrTable_(['Site', 'Page views'], top(refs, 8)));
     if (Object.keys(countries).length) parts.push('<h3 style="margin:18px 0 6px">Countries</h3>' + wrTable_(['Country', 'Page views'], top(countries, 8)));
     if (Object.keys(devices).length) parts.push('<p style="margin:10px 0">Devices: ' + top(devices, 5).map(([d, n]) => `${esc(d)} ${n}`).join(' · ') + '</p>');
+    try { parts.push(wrTimesSection_(token, account, ['active.islandsoutside.com', 'marine.islandsoutside.com'], weekAgo, now, 'this week')); }
+    catch (e) { parts.push(`<p><b>Visit times:</b> ${esc(e.message).slice(0, 160)}</p>`); }
   }
 
   // ---- Places (anonymous tally) ----
@@ -222,4 +225,82 @@ function siteReportSinceLaunch() {
     htmlBody: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1f252b;max-width:640px"><h2 style="margin:0 0 4px">Visits since launch</h2>' +
       '<p style="margin:0;color:#5b6570">"Likely people" = phone and tablet views, plus desktop views from outside the US. Automated tests run on US desktops, so they are left out. Real US desktop visitors are left out too, so this is a minimum.</p>' +
       parts.join('') + '</div>'});
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// When people visit. Cloudflare counts page views per hour (UTC); these turn them into Jamaica time.
+// Only "likely people" are counted: phone and tablet views, plus desktop views from outside the US
+// (automated checks run on US desktops). Cayman is on Jamaica time; Barbados, Trinidad and Grenada are an hour later.
+
+const WR_BANDS = [[0, 4, 'Night (midnight–4 AM)'], [4, 7, 'Early (4–7 AM)'], [7, 10, 'Morning (7–10 AM)'], [10, 14, 'Midday (10 AM–2 PM)'],
+  [14, 17, 'Afternoon (2–5 PM)'], [17, 20, 'Evening (5–8 PM)'], [20, 24, 'Late (8 PM–midnight)']];
+
+/** Likely-people page views by Jamaica hour for one site: {all[24], weekday[24], weekend[24], days: {yyyy-MM-dd: n}}. */
+function wrHours_(token, account, host, from, to) {
+  const out = {all: new Array(24).fill(0), weekday: new Array(24).fill(0), weekend: new Array(24).fill(0), days: {}};
+  for (const extra of [', deviceType_neq: "desktop"', ', deviceType: "desktop", countryName_neq: "US"']) {
+    const f = `{requestHost: "${host}", datetime_geq: "${from.toISOString()}", datetime_lt: "${to.toISOString()}"${extra}}`;
+    const q = `query { viewer { accounts(filter: {accountTag: "${account}"}) { h: rumPageloadEventsAdaptiveGroups(filter: ${f}, limit: 5000) { count dimensions { datetimeHour } } } } }`;
+    const j = JSON.parse(UrlFetchApp.fetch(WR.GQL, {method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: {Authorization: 'Bearer ' + token}, payload: JSON.stringify({query: q})}).getContentText());
+    if (j.errors && j.errors.length) throw Error(j.errors[0].message);
+    ((j.data.viewer.accounts[0] || {}).h || []).forEach(g => {
+      const d = new Date(g.dimensions.datetimeHour), h = Number(Utilities.formatDate(d, WR.TZ, 'H')), dow = Number(Utilities.formatDate(d, WR.TZ, 'u'));
+      out.all[h] += g.count; (dow >= 6 ? out.weekend : out.weekday)[h] += g.count;
+      const day = Utilities.formatDate(d, WR.TZ, 'yyyy-MM-dd'); out.days[day] = (out.days[day] || 0) + g.count;
+    });
+  }
+  return out;
+}
+
+/** Email section: views by time of day for the given sites, with a small bar for each band and the busiest hours. */
+function wrTimesSection_(token, account, hosts, from, to, when) {
+  const label = h => (WR.SITES.find(s => s[0] === h) || [h, h])[1].replace(/ \(.*\)/, '');
+  const per = hosts.map(h => [h, wrHours_(token, account, h, from, to)]);
+  const sum = arr => arr.reduce((a, b) => a + b, 0), band = (arr, a, b) => sum(arr.slice(a, b));
+  const total = sum(per.reduce((t, [, x]) => t.concat(x.all), []));
+  if (!total) return `<h3 style="margin:18px 0 6px">When people visit</h3><p>No phone, tablet or non-US visits ${when}.</p>`;
+  const bar = (n, max) => `<span style="display:inline-block;height:10px;width:${max ? Math.max(n ? 2 : 0, Math.round(n / max * 160)) : 0}px;background:#2f7d4f;border-radius:3px;vertical-align:middle"></span>`;
+  const bandRows = WR_BANDS.map(([a, b, name]) => [name].concat(per.map(([, x]) => band(x.all, a, b))));
+  const maxBand = Math.max.apply(null, bandRows.map(r => sum(r.slice(1))));
+  const th = ['Time (Jamaica)'].concat(per.map(([h]) => label(h)), ['']);
+  const rows = bandRows.map(r => r.concat([sum(r.slice(1))]));
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const table = '<table style="border-collapse:collapse;width:100%;font-size:13px"><tr>' + th.map((h, i) => `<th style="text-align:${i ? 'right' : 'left'};padding:4px 8px;border-bottom:2px solid #e3e6e9">${esc(h)}</th>`).join('') + '</tr>' +
+    rows.map(r => '<tr>' + r.map((c, i) => i === r.length - 1 ? `<td style="padding:4px 8px;border-bottom:1px solid #eef0f2">${bar(c, maxBand)}</td>`
+      : `<td style="text-align:${i ? 'right' : 'left'};padding:4px 8px;border-bottom:1px solid #eef0f2">${esc(c)}</td>`).join('') + '</tr>').join('') + '</table>';
+  const allH = new Array(24).fill(0), wk = new Array(24).fill(0), we = new Array(24).fill(0);
+  per.forEach(([, x]) => { for (let h = 0; h < 24; h++) { allH[h] += x.all[h]; wk[h] += x.weekday[h]; we[h] += x.weekend[h]; } });
+  const fmtH = h => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
+  const busiest = allH.map((n, h) => [h, n]).filter(r => r[1]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h, n]) => `${fmtH(h)}–${fmtH((h + 1) % 24)} (${n})`);
+  const peak = arr => { const m = Math.max.apply(null, arr); return m ? fmtH(arr.indexOf(m)) : '–'; };
+  return `<h3 style="margin:18px 0 6px">When people visit (${esc(when)}, Jamaica time)</h3>` + table +
+    `<p style="margin:8px 0">Busiest hours: ${busiest.join(', ')}. ` + [['Weekdays', wk], ['Weekends', we]].map(([n, arr]) => sum(arr) ? `${n} peak around ${peak(arr)} (${sum(arr)} views)` : `no ${n.toLowerCase().slice(0, -1)} views`).join('; ') + '.</p>' +
+    '<p style="margin:0;color:#8a939c;font-size:12px">Phone and tablet views, plus desktop views from outside the US. Barbados, Trinidad and Grenada are an hour ahead of these times.</p>';
+}
+
+/**
+ * Run this any time for a longer trend: emails views by time of day for the last 4 weeks (all three sites),
+ * split by weekday and weekend, plus a 24-hour chart.
+ */
+function visitTimesReport() {
+  const props = PropertiesService.getScriptProperties();
+  const token = (props.getProperty('CF_API_TOKEN') || '').trim(), account = (props.getProperty('CF_ACCOUNT_ID') || '').trim();
+  if (!token || !account) throw Error('Add CF_API_TOKEN and CF_ACCOUNT_ID in Script Properties');
+  const now = new Date(), from = new Date(now.getTime() - 28 * 86400000);
+  const hosts = WR.SITES.map(s => s[0]);
+  const section = wrTimesSection_(token, account, hosts, from, now, 'last 4 weeks');
+  // 24-hour chart, all sites together, weekday and weekend side by side.
+  const all = hosts.map(h => wrHours_(token, account, h, from, now));
+  const wk = new Array(24).fill(0), we = new Array(24).fill(0);
+  all.forEach(x => { for (let h = 0; h < 24; h++) { wk[h] += x.weekday[h]; we[h] += x.weekend[h]; } });
+  const max = Math.max.apply(null, wk.concat(we)) || 1, fmtH = h => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
+  const bar = (n, c) => `<span style="display:inline-block;height:9px;width:${Math.round(n / max * 140)}px;background:${c};border-radius:3px;vertical-align:middle"></span> ${n || ''}`;
+  const chart = '<table style="border-collapse:collapse;font-size:12px;width:100%"><tr><th style="text-align:left;padding:2px 6px">Hour</th><th style="text-align:left;padding:2px 6px">Weekdays (Mon–Fri)</th><th style="text-align:left;padding:2px 6px">Weekends</th></tr>' +
+    wk.map((n, h) => `<tr><td style="padding:2px 6px;color:#5b6570;white-space:nowrap">${fmtH(h)}</td><td style="padding:2px 6px">${bar(n, '#2f7d4f')}</td><td style="padding:2px 6px">${bar(we[h], '#d9822b')}</td></tr>`).join('') + '</table>';
+  console.log(section.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
+  MailApp.sendEmail({to: Session.getEffectiveUser().getEmail(), subject: 'One Caribbean We Outside – when people visit (last 4 weeks)',
+    htmlBody: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1f252b;max-width:640px"><h2 style="margin:0 0 4px">When people visit</h2>' +
+      `<p style="margin:0;color:#5b6570">${Utilities.formatDate(from, WR.TZ, 'd MMM')} – ${Utilities.formatDate(now, WR.TZ, 'd MMM yyyy')}. Weekdays have five days and weekends two, so compare shapes, not totals.</p>` +
+      section + '<h3 style="margin:18px 0 6px">Hour by hour</h3>' + chart + '</div>'});
 }

@@ -1,0 +1,10 @@
+{
+  "_note": "Places that get their own page (places/<key>/). 'main' = the island's default run & ride place; anything else is matched against the place key or name (case-insensitive). Names that match nothing are skipped and logged.",
+  "islands": {
+    "JM": ["main", "hope-gardens|hope gardens", "emancipation", "hellshire", "fort-clarence", "national-aquatic-centre", "uwi-pool", "ymca"],
+    "KY": ["main", "governor-s-beach"],
+    "BB": ["main", "carlisle-bay"],
+    "TT": ["main", "maracas-bay"],
+    "GD": ["main", "grand-anse-beach"]
+  }
+}
