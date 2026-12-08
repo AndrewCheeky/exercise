@@ -275,7 +275,7 @@ function wrTimesSection_(token, account, hosts, from, to, when) {
   const busiest = allH.map((n, h) => [h, n]).filter(r => r[1]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h, n]) => `${fmtH(h)}–${fmtH((h + 1) % 24)} (${n})`);
   const peak = arr => { const m = Math.max.apply(null, arr); return m ? fmtH(arr.indexOf(m)) : '–'; };
   return `<h3 style="margin:18px 0 6px">When people visit (${esc(when)}, Jamaica time)</h3>` + table +
-    `<p style="margin:8px 0">Busiest hours: ${busiest.join(', ')}. ` + [['Weekdays', wk], ['Weekends', we]].map(([n, arr]) => sum(arr) ? `${n} peak around ${peak(arr)} (${sum(arr)} views)` : `no ${n.toLowerCase()} views`).join('; ') + '.</p>' +
+    `<p style="margin:8px 0">Busiest hours: ${busiest.join(', ')}. ` + [['Weekdays', wk], ['Weekends', we]].map(([n, arr]) => sum(arr) ? `${n} peak around ${peak(arr)} (${sum(arr)} views)` : `no ${n.toLowerCase().slice(0, -1)} views`).join('; ') + '.</p>' +
     '<p style="margin:0;color:#8a939c;font-size:12px">Phone and tablet views, plus desktop views from outside the US. Barbados, Trinidad and Grenada are an hour ahead of these times.</p>';
 }
 
