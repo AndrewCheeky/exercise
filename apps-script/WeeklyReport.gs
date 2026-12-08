@@ -33,9 +33,27 @@ const WR = {
 };
 
 function weeklyReport() {
+  const r = wrBuildParts_(7);
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1f252b;max-width:640px">
+    <h2 style="margin:0 0 4px">One Caribbean We Outside – your week</h2>
+    <p style="margin:0;color:#5b6570">${r.fmt(r.from)} – ${r.fmt(r.now)}</p>${r.parts.join('')}
+    <p style="margin:22px 0 0;color:#8a939c;font-size:12px">Sent by the Wx-Exercise5day Apps Script every Sunday evening. Visit counts come from Cloudflare Web Analytics; place counts are anonymous.</p></div>`;
+  MailApp.sendEmail({to: Session.getEffectiveUser().getEmail(), subject: 'One Caribbean We Outside – week to ' + r.fmt(r.now), htmlBody: html});
+}
+
+/**
+ * The report's sections for the last `days` days (0 = today so far, Jamaica time), compared with the period before.
+ * Used by the Sunday email (7) and the private dashboard (0, 7 or 28).
+ */
+function wrBuildParts_(days) {
   const props = PropertiesService.getScriptProperties();
   const token = (props.getProperty('CF_API_TOKEN') || '').trim(), account = (props.getProperty('CF_ACCOUNT_ID') || '').trim();
-  const now = new Date(), weekAgo = new Date(now.getTime() - 7 * 86400000), twoWeeksAgo = new Date(now.getTime() - 14 * 86400000);
+  const now = new Date();
+  const midnight = new Date(Utilities.formatDate(now, WR.TZ, "yyyy-MM-dd'T'00:00:00XXX"));
+  const weekAgo = days ? new Date(now.getTime() - days * 86400000) : midnight;            // start of this period
+  const twoWeeksAgo = new Date(weekAgo.getTime() - (now.getTime() - weekAgo.getTime()));  // start of the period before
+  const when = days === 0 ? 'today so far' : days === 7 ? 'this week' : `last ${days} days`;
+  const prevWord = days === 0 ? 'yesterday at this time' : days === 7 ? 'last week' : `the ${days} days before`;
   const fmt = d => Utilities.formatDate(d, WR.TZ, 'EEE d MMM');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const parts = [];
@@ -51,7 +69,7 @@ function weeklyReport() {
         // Looked up by web address, so the token only needs Account Analytics: Read.
         const cur = wrQuery_(token, account, host, weekAgo, now), prev = wrQuery_(token, account, host, twoWeeksAgo, weekAgo);
         const change = prev.views ? Math.round((cur.views - prev.views) / prev.views * 100) : null;
-        rows.push([label, cur.visits != null ? cur.visits : '–', cur.views, change == null ? 'new' : (change >= 0 ? '+' : '') + change + '% vs last week']);
+        rows.push([label, cur.visits != null ? cur.visits : '–', cur.views, change == null ? 'new' : (change >= 0 ? '+' : '') + change + '% vs ' + prevWord]);
         cur.paths.forEach(([p, n]) => {
           if (host === 'active.islandsoutside.com') { const isl = WR.ISLAND_PATHS.find(([pre]) => p === pre || (pre !== '/' && p.indexOf(pre) === 0) || (pre === '/' && /^\/(index\.html)?(\?.*)?$/.test(p))); if (isl) islandViews[isl[1]] = (islandViews[isl[1]] || 0) + n; }
         });
@@ -66,13 +84,13 @@ function weeklyReport() {
     if (Object.keys(refs).length) parts.push('<h3 style="margin:18px 0 6px">Where visitors came from</h3>' + wrTable_(['Site', 'Page views'], top(refs, 8)));
     if (Object.keys(countries).length) parts.push('<h3 style="margin:18px 0 6px">Countries</h3>' + wrTable_(['Country', 'Page views'], top(countries, 8)));
     if (Object.keys(devices).length) parts.push('<p style="margin:10px 0">Devices: ' + top(devices, 5).map(([d, n]) => `${esc(d)} ${n}`).join(' · ') + '</p>');
-    try { parts.push(wrTimesSection_(token, account, ['active.islandsoutside.com', 'marine.islandsoutside.com'], weekAgo, now, 'this week')); }
+    try { parts.push(wrTimesSection_(token, account, ['active.islandsoutside.com', 'marine.islandsoutside.com'], weekAgo, now, when)); }
     catch (e) { parts.push(`<p><b>Visit times:</b> ${esc(e.message).slice(0, 160)}</p>`); }
   }
 
   // ---- Places (anonymous tally) ----
   try {
-    const all = wrTally_(props, 7);
+    const all = wrTally_(props, days);
     const places = all.filter(r => r[0].indexOf(' · Marine · ') < 0 && r[0].indexOf(' · Events · ') < 0).map(r => r.slice(0, 4));
     const marine = all.filter(r => r[0].indexOf(' · Marine · ') >= 0);
     const banks = marine.filter(r => !/ · all$/.test(r[0])).map(r => [r[0].split(' · Marine · ')[1]].concat(r.slice(1, 3), r.slice(4, 9)));
@@ -84,7 +102,7 @@ function weeklyReport() {
     parts.push('<h3 style="margin:18px 0 6px">Most-viewed banks (Marine)</h3>' + (banks.length
       ? wrTable_(['Bank', 'Opened', 'Picked', 'Live forecast', 'Hour table', 'Tomorrow', 'Saved', 'From email'], banks.slice(0, 15))
       : '<p>No bank counts yet.</p>'));
-    parts.push(`<p style="margin:10px 0"><b>From the email:</b> ${fromMail} visit${fromMail === 1 ? '' : 's'} to the Marine site this week` +
+    parts.push(`<p style="margin:10px 0"><b>From the email:</b> ${fromMail} visit${fromMail === 1 ? '' : 's'} to the Marine site ${when}` +
       (fromMail ? ` (${mailButton} from the main button, ${fromMail - mailButton} from tapping a bank)` : '') + '.</p>');
   } catch (e) { parts.push(`<p><b>Places:</b> ${esc(e.message)}</p>`); }
 
@@ -92,21 +110,15 @@ function weeklyReport() {
   // ---- Events calendar (Events.gs) ----
   try {
     if (typeof evWeekly_ === 'function') {
-      const taps = wrTally_(props, 7).filter(r => r[0].indexOf(' · Events · ') >= 0).map(r => ({mode: 'events', place: r[0].split(' · Events · ')[1], count: r[9] || 0})).filter(r => r.count);
+      const taps = wrTally_(props, days).filter(r => r[0].indexOf(' · Events · ') >= 0).map(r => ({mode: 'events', place: r[0].split(' · Events · ')[1], count: r[9] || 0})).filter(r => r.count);
       parts.push(evWeekly_(props, taps));
     }
   } catch (e) { parts.push(`<p><b>Events:</b> ${esc(e.message)}</p>`); }
-  try { if (typeof rateWeekly_ === 'function') parts.push(rateWeekly_(props, 7)); } catch (e) { parts.push(`<p><b>Ratings:</b> ${esc(e.message)}</p>`); }
+  try { if (typeof rateWeekly_ === 'function') parts.push(rateWeekly_(props, Math.max(days, 1))); } catch (e) { parts.push(`<p><b>Ratings:</b> ${esc(e.message)}</p>`); }
   try { parts.push(wrLightning_(props, fmt)); } catch (e) { parts.push(`<p><b>Lightning watch:</b> ${esc(e.message)}</p>`); }
-
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1f252b;max-width:640px">
-    <h2 style="margin:0 0 4px">One Caribbean We Outside – your week</h2>
-    <p style="margin:0;color:#5b6570">${fmt(weekAgo)} – ${fmt(now)}</p>${parts.join('')}
-    <p style="margin:22px 0 0;color:#8a939c;font-size:12px">Sent by the Wx-Exercise5day Apps Script every Sunday evening. Visit counts come from Cloudflare Web Analytics; place counts are anonymous.</p></div>`;
-  MailApp.sendEmail({to: Session.getEffectiveUser().getEmail(), subject: 'One Caribbean We Outside – week to ' + fmt(now), htmlBody: html});
+  return {parts, fmt, from: weekAgo, now, when};
 }
 
-/** Xweather units (what Xweather bills: each request × its multiplier) for the last 7 days and this billing cycle. */
 function wrLightning_(props, fmt) {
   let log = {}; try { log = JSON.parse(props.getProperty('LW_DAYLOG') || '{}'); } catch (e) {}
   const names = {JM: 'Jamaica', TT: 'Trinidad', tracks: 'Storm tracks'};
@@ -303,4 +315,31 @@ function visitTimesReport() {
     htmlBody: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1f252b;max-width:640px"><h2 style="margin:0 0 4px">When people visit</h2>' +
       `<p style="margin:0;color:#5b6570">${Utilities.formatDate(from, WR.TZ, 'd MMM')} – ${Utilities.formatDate(now, WR.TZ, 'd MMM yyyy')}. Weekdays have five days and weekends two, so compare shapes, not totals.</p>` +
       section + '<h3 style="margin:18px 0 6px">Hour by hour</h3>' + chart + '</div>'});
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Private dashboard: the weekly report as a web page, live whenever you open it.
+// Open it through a deployment with "Who has access: Only myself" (see the setup notes). It shows nothing to anyone
+// else, including on the public deployment the sites use, because it checks that the signed-in viewer is you.
+
+function dashboardRoute_(e) {
+  const me = Session.getEffectiveUser().getEmail(), viewer = Session.getActiveUser().getEmail();
+  if (!viewer || viewer !== me) return HtmlService.createHtmlOutput('<p style="font-family:Arial,sans-serif">Not available.</p>').setTitle('Not available');
+  const p = String((e && e.parameter && e.parameter.days) || '0');
+  const days = p === '28' ? 28 : p === '7' ? 7 : 0;
+  // The private deployment's address (Script Property DASHBOARD_URL), so the tabs stay on it.
+  const base = (PropertiesService.getScriptProperties().getProperty('DASHBOARD_URL') || ScriptApp.getService().getUrl()).trim().split('?')[0] + '?action=dashboard&days=';
+  let body;
+  try {
+    const r = wrBuildParts_(days);
+    const range = days ? `${r.fmt(r.from)} – ${r.fmt(r.now)}` : 'Today so far, from midnight';
+    body = `<p style="margin:0;color:#5b6570">${range} · as of ${Utilities.formatDate(r.now, WR.TZ, 'h:mm a')} Jamaica time</p>` + r.parts.join('');
+  } catch (err) { body = `<p><b>Error:</b> ${String(err.message).replace(/[&<>]/g, '')}</p>`; }
+  const tab = (d, label) => `<a href="${base}${d}" target="_top" style="display:inline-block;padding:10px 14px;border-radius:999px;text-decoration:none;font-weight:700;${d === days ? 'background:#1f252b;color:#fff' : 'background:#e9edf0;color:#1f252b'}">${label}</a>`;
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1f252b;max-width:720px;margin:0 auto;padding:16px">
+    <h2 style="margin:0 0 10px">One Caribbean We Outside – dashboard</h2>
+    <p style="margin:0 0 12px;display:flex;gap:8px;flex-wrap:wrap">${tab(0, 'Today')}${tab(7, 'Last 7 days')}${tab(28, 'Last 28 days')}</p>
+    ${body}
+    <p style="margin:22px 0 0;color:#8a939c;font-size:12px">Live from Cloudflare Web Analytics and the tally sheet (today's counts included). Only you can open this page.</p></div>`;
+  return HtmlService.createHtmlOutput(html).setTitle('We Outside dashboard').addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
