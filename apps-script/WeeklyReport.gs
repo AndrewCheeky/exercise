@@ -318,30 +318,32 @@ function visitTimesReport() {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Private dashboard: the weekly report as a web page, live whenever you open it.
-// Open it through a deployment with "Who has access: Only myself" (see the setup notes). It shows nothing to anyone
-// else, including on the public deployment the sites use, because it checks that the signed-in viewer is you.
+// Private dashboard data. The page is a plain, unindexed HTML page on islandsoutside.com; it asks this script for the
+// report with a private key (POST, so the key never sits in a web address). Without the right key it gets nothing.
+// One-time setup: run setupDashboardKey() and copy the key from the log into the page the first time you open it.
 
-function dashboardRoute_(e) {
-  const me = Session.getEffectiveUser().getEmail(), viewer = Session.getActiveUser().getEmail();
-  if (!viewer || viewer !== me) return HtmlService.createHtmlOutput('<p style="font-family:Arial,sans-serif">Not available.</p>').setTitle('Not available');
-  const p = String((e && e.parameter && e.parameter.days) || '0');
-  const days = p === '28' ? 28 : p === '7' ? 7 : 0;
-  // The private deployment's address (Script Property DASHBOARD_URL), so the tabs stay on it.
-  const base = (PropertiesService.getScriptProperties().getProperty('DASHBOARD_URL') || ScriptApp.getService().getUrl()).trim().split('?')[0] + '?action=dashboard&days=';
-  let body;
+function setupDashboardKey() {
+  const props = PropertiesService.getScriptProperties();
+  let k = props.getProperty('DASHBOARD_KEY');
+  if (!k) { k = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); props.setProperty('DASHBOARD_KEY', k); }
+  console.log('Dashboard key (enter it once in the dashboard page; keep it to yourself): ' + k);
+}
+
+/** Call from doPost(e). Body: {"action":"dashboard","key":"…","days":0|7|28}. */
+function dashboardApi_(e) {
+  const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+  let req = {};
+  try { req = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { return out({ok: false, error: 'bad request'}); }
+  const want = PropertiesService.getScriptProperties().getProperty('DASHBOARD_KEY') || '';
+  const got = String(req.key || '');
+  // Compare every character so the time taken doesn't hint at how much of a guess was right.
+  let diff = want.length === got.length && want.length >= 32 ? 0 : 1;
+  for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ (got.charCodeAt(i) || 0);
+  if (diff) { Utilities.sleep(800); return out({ok: false, error: 'key'}); }
+  const days = Number(req.days) === 28 ? 28 : Number(req.days) === 7 ? 7 : 0;
   try {
     const r = wrBuildParts_(days);
-    const range = days ? `${r.fmt(r.from)} – ${r.fmt(r.now)}` : 'Today so far, from midnight';
-    // Wide tables scroll sideways on a phone instead of being cut off.
-    body = `<p style="margin:0;color:#5b6570">${range} · as of ${Utilities.formatDate(r.now, WR.TZ, 'h:mm a')} Jamaica time</p>` +
-      r.parts.join('').replace(/<table/g, '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table').replace(/<\/table>/g, '</table></div>');
-  } catch (err) { body = `<p><b>Error:</b> ${String(err.message).replace(/[&<>]/g, '')}</p>`; }
-  const tab = (d, label) => `<a href="${base}${d}" target="_top" style="display:inline-block;padding:10px 14px;border-radius:999px;text-decoration:none;font-weight:700;${d === days ? 'background:#1f252b;color:#fff' : 'background:#e9edf0;color:#1f252b'}">${label}</a>`;
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1f252b;max-width:720px;margin:0 auto;padding:16px">
-    <h2 style="margin:0 0 10px">One Caribbean We Outside – dashboard</h2>
-    <p style="margin:0 0 12px;display:flex;gap:8px;flex-wrap:wrap">${tab(0, 'Today')}${tab(7, 'Last 7 days')}${tab(28, 'Last 28 days')}</p>
-    ${body}
-    <p style="margin:22px 0 0;color:#8a939c;font-size:12px">Live from Cloudflare Web Analytics and the tally sheet (today's counts included). Only you can open this page.</p></div>`;
-  return HtmlService.createHtmlOutput(html).setTitle('We Outside dashboard').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    return out({ok: true, days, range: days ? `${r.fmt(r.from)} – ${r.fmt(r.now)}` : 'Today so far, from midnight',
+      asOf: Utilities.formatDate(r.now, WR.TZ, 'h:mm a'), html: r.parts.join('')});
+  } catch (err) { return out({ok: false, error: String(err.message).slice(0, 200)}); }
 }
