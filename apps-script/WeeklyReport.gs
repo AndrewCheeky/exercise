@@ -6,7 +6,7 @@
  *   • the most-visited island pages, where visitors came from, countries and phone vs computer
  *   • the most-used places (Active) and fishing banks (Marine) from the anonymous tally (Tally.gs)
  *   • when people visit: views by time of day (Jamaica time), likely people only
- *   • lightning watch: Xweather units used in the last 7 days and this billing cycle (resets on the 9th)
+ *   • lightning watch: Xweather accesses used in the last 7 days and this billing cycle (resets on the 9th)
  * It goes to the Google account that owns this script.
  *
  * Setup (once), in the Wx-Exercise5day project:
@@ -106,7 +106,7 @@ function wrBuildParts_(days) {
       (fromMail ? ` (${mailButton} from the main button, ${fromMail - mailButton} from tapping a bank)` : '') + '.</p>');
   } catch (e) { parts.push(`<p><b>Places:</b> ${esc(e.message)}</p>`); }
 
-  // ---- Lightning watch (Xweather units) ----
+  // ---- Lightning watch (Xweather accesses) ----
   // ---- Events calendar (Events.gs) ----
   try {
     if (typeof evWeekly_ === 'function') {
@@ -130,9 +130,9 @@ function wrLightning_(props, fmt) {
   const n = v => Number(v).toLocaleString();
   const lines = [];
   const paused = until > Date.now();
-  lines.push(weekTotal ? `Last 7 days: <b>${n(weekTotal)} units</b> (` + Object.keys(week).sort().map(b => `${names[b] || b} ${n(week[b])}`).join(' · ') + ')'
-    : `Last 7 days: no units used${paused ? ' (no checks ran while paused)' : ''}.`);
-  lines.push(`This billing cycle (since the 9th), as counted by the script: ${n(used)} units · it stops at ${n(cap)}` + (remaining != null ? ` · Xweather says ${n(remaining)} left` : '') +
+  lines.push(weekTotal ? `Last 7 days: <b>${n(weekTotal)} accesses</b> (` + Object.keys(week).sort().map(b => `${names[b] || b} ${n(week[b])}`).join(' · ') + ')'
+    : `Last 7 days: no accesses used${paused ? ' (no checks ran while paused)' : ''}.`);
+  lines.push(`This billing cycle (since the 9th), as counted by the script: ${n(used)} accesses · it stops at ${n(cap)}` + (remaining != null ? ` · Xweather says ${n(remaining)} left` : '') +
     '. Xweather\'s dashboard has the official figure.');
   if (paused) lines.push(`Paused: Xweather's free allowance is used up. It tries again every 6 hours (next ${Utilities.formatDate(new Date(until), WR.TZ, 'EEE d MMM h:mm a')}) and resumes when the allowance resets on the 9th.`);
   return '<h3 style="margin:18px 0 6px">Lightning watch (Xweather)</h3><p style="margin:0;line-height:1.6">' + lines.join('<br>') + '</p>';

@@ -623,7 +623,7 @@ function testLightningThreats() {
 /** Run by hand: shows the month's usage and the last status. */
 function lightningStatus() {
   const props = PropertiesService.getScriptProperties();
-  console.log('Used ' + (props.getProperty('LW_USED') || 0) + ' / ' + lwCap_(props) + ' tokens in ' + props.getProperty('LW_MONTH') + ' (counted from Xweather\'s own charges)');
+  console.log('Used ' + (props.getProperty('LW_USED') || 0) + ' / ' + lwCap_(props) + ' accesses in ' + props.getProperty('LW_MONTH') + ' (counted from Xweather\'s own charges)');
   const rem = props.getProperty('LW_XW_REMAINING'); if (rem) console.log('Xweather says remaining this period: ' + rem);
   const until = Number(props.getProperty('LW_PAUSED_UNTIL') || 0);
   if (until > Date.now()) console.log('Paused (Xweather limit) until ' + Utilities.formatDate(new Date(until), LW.TZ, 'EEE d MMM h:mm a'));
