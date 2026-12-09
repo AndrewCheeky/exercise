@@ -68,7 +68,7 @@
       checkMsg = res === 'done' ? (c.found ? '' : 'Checked just now: no lightning around.')
         : res === 'recent' ? `Already checked at ${clock(c.at * 1000)}. Each place can be checked once an hour.`
         : res === 'limit' ? 'Too many checks this hour. Try again later, and watch the sky.'
-        : res === 'fast' ? 'Already checking every 5 minutes.'
+        : res === 'fast' ? 'Already checking every 10 minutes.'
         : 'Couldn\'t check right now. Watch the sky and listen for thunder.';
     } catch { checkMsg = 'Couldn\'t check right now. Watch the sky and listen for thunder.'; }
     checking = false; render();
