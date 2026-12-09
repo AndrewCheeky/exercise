@@ -3,8 +3,8 @@
  * -------------------------------------------------
  * Add this as a new file (Lightning.gs) in the existing Wx-Exercise5day Apps Script project.
  * For Jamaica (two 100 km circles) and Trinidad (one), from 5 AM to 8 PM local time, it asks Xweather for
- * the last 5 minutes of lightning: every 5 minutes while there has been lightning within 50 km of one of
- * that island's places on the website in the last 20 minutes, every 10 minutes otherwise. It keeps 45 minutes
+ * the last 5 minutes of lightning: every 10 minutes while there has been lightning within 50 km of one of
+ * that island's places on the website in the last 20 minutes, every 20 minutes otherwise. It keeps 45 minutes
  * of history on a ~2 km grid and serves it to the website at  …/exec?action=lightning
  * When lightning within 20 km of a watched place is MOVING TOWARD it (the newest strikes are closer
  * than the ones 10–30 minutes earlier), it also asks Xweather's
@@ -14,13 +14,13 @@
  * Forecast pace: when the site's forecast shows no rain or thunderstorms at any place on an island from an
  * hour ago to 2 hours ahead (data/storm-risk.json, refreshed with each site build), that island is checked
  * only about once an hour. As soon as any lightning shows up around the island, or rain/storms are forecast,
- * it goes back to every 10 minutes (every 5 within 50 km of a watched place). No forecast file → normal pace.
+ * it goes back to every 20 minutes (every 10 within 50 km of a watched place). No forecast file → normal pace.
  *
  * "Check now": a visitor can ask for an immediate check for the place shown on their card
  * (…/exec?action=lightning&check=1&t=JM&k=place-key&lat=…&lon=…). Each place can be checked at most once
  * every 60 minutes, whoever presses it, and each island at most 4 times an hour and 24 times a day.
  * If lightning is found, the place joins the watched places for an hour, so the normal pace takes over
- * (every 5 minutes within 50 km, every 10 otherwise).
+ * (every 10 minutes within 50 km, every 20 otherwise).
  *
  * Watched places: the faster checks and storm tracks are triggered only by the places people use most
  * (each island's default place plus its top places from the anonymous tally, Tally.gs, over the last
@@ -45,11 +45,10 @@
  *
  * Regions: Jamaica (2 circles) and Trinidad (1 circle), each checked 5 AM–8 PM in its own local time,
  * each with its own quiet/active pace.
- * Budget (15 hours a day per region, 1 call per circle per poll):
- *   Jamaica: quiet 12 calls an hour, 24 with lightning within 50 km of a place.
- *   Trinidad: quiet 6 calls an hour, 12 with lightning.
- *   A month with no lightning ≈ 5,600 (Jamaica) + 2,800 (Trinidad) calls.
- *   Each storm-track (Threats) request counts as 10 calls, at most 3 an hour while lightning is within 20 km of a watched place.
+ * Budget (15 hours a day per region; Xweather charges 10 accesses per lightning request, 1 request per circle):
+ *   Jamaica: about hourly when no rain is forecast (~300 accesses a day), every 20 minutes when rain or storms
+ *   are forecast (~900), every 10 minutes with lightning within 50 km of a watched place (~1,800).
+ *   Each storm-track (Threats) request counts extra, at most 3 an hour while lightning is within 20 km of a watched place.
  * It stops calling for the rest of the month if the counter would pass the cap.
  * All keys here start with LW_ so nothing clashes with the email script's cache or properties.
  */
@@ -67,8 +66,9 @@ const LW = {
   START_HOUR: 5,                                  // first poll 5:00 AM
   END_HOUR: 20,                                   // last poll 7:55 PM
   ACTIVE_MIN: 20,                                 // lightning this recent…
-  ACTIVE_KM: 50,                                  // …and this close to a watched place → poll every 5 minutes
-  QUIET_GAP_MIN: 9,                               // otherwise wait at least this long between polls (≈ every 10 min)
+  ACTIVE_KM: 50,                                  // …and this close to a watched place → poll every 10 minutes
+  ACTIVE_GAP_MIN: 9,                              // with lightning near a watched place: ≈ every 10 min (was every 5)
+  QUIET_GAP_MIN: 19,                              // rain or storms forecast, no lightning near: ≈ every 20 min (was 10)
   CALM_GAP_MIN: 59,                               // …and this long (≈ hourly) when no rain or storms are forecast
   RISK_BEFORE_H: 1,                               // forecast hours counted: from this many hours ago…
   RISK_AHEAD_H: 2,                                // …to this many hours ahead
@@ -159,9 +159,10 @@ function lwPoll() {
         const hour = Number(Utilities.formatDate(now, R.tz, 'H'));
         if (hour < LW.START_HOUR || hour >= LW.END_HOUR) { lwMeta_(props, r, 'sleeping', 'Lightning watch runs 5 AM–8 PM.'); continue; }
         const used = lwUsed_(props), cap = lwCap_(props);
-        if (used + R.circles.length > cap) { lwMeta_(props, r, 'paused', `Monthly limit reached (${used}/${cap}).`); continue; }
-        // Active: lightning within 50 km of a watched place in the last 20 minutes → every 5 minutes.
-        // Otherwise every 10 minutes, or about hourly when no rain or storms are forecast and none is around.
+        if (used + R.circles.length * 10 > cap) { lwMeta_(props, r, 'paused', `Monthly limit reached (${used}/${cap}).`); continue; }
+        // Active: lightning within 50 km of a watched place in the last 20 minutes → every 10 minutes.
+        // Otherwise every 20 minutes, or about hourly when no rain or storms are forecast and none is around.
+        // (Slowed on 9 Dec 2026: Xweather charges 10 accesses per lightning request.)
         const mine = places.filter(p => (p[3] || 'JM') === r);
         const active = Object.keys(cells).some(k => {
           if (cells[k][0] < nowSec - LW.ACTIVE_MIN * 60) return false;
@@ -169,9 +170,9 @@ function lwPoll() {
           return mine.some(p => lwKm_(la, lo, p[1], p[2]) <= LW.ACTIVE_KM);
         });
         const storm = active || lwStormy_(props, r, now, cells);
-        const every = active ? 5 : storm ? 10 : 60;
+        const every = active ? 10 : storm ? 20 : 60;
         const lastPoll = Number(props.getProperty('LW_LAST_POLL_' + r) || 0);
-        if (!active && lwRegionMeta_(props, r).status === 'live' && now.getTime() - lastPoll < (storm ? LW.QUIET_GAP_MIN : LW.CALM_GAP_MIN) * 60000) {
+        if (lwRegionMeta_(props, r).status === 'live' && now.getTime() - lastPoll < (active ? LW.ACTIVE_GAP_MIN : storm ? LW.QUIET_GAP_MIN : LW.CALM_GAP_MIN) * 60000) {
           if (lwRegionMeta_(props, r).every !== every) lwMeta_(props, r, 'live', lwRegionMeta_(props, r).message || '', false, every);
           continue;
         }
@@ -397,7 +398,7 @@ function lwCheckNow_(props, q) {
     const meta = lwRegionMeta_(props, r);
     const hour = Number(Utilities.formatDate(now, R.tz, 'H'));
     if (R.suspended || Number(props.getProperty('LW_PAUSED_UNTIL') || 0) > now.getTime() || hour < LW.START_HOUR || hour >= LW.END_HOUR) return {result: 'off'};
-    if (meta.every === 5) return {result: 'fast'};                       // already checking every 5 minutes
+    if (meta.every && meta.every <= 10) return {result: 'fast'};         // already checking every 10 minutes
     const hKey = r + Utilities.formatDate(now, R.tz, 'yyyyMMddHH'), dKey = r + Utilities.formatDate(now, R.tz, 'yyyyMMdd');
     if ((c.hour[hKey] || 0) >= LW.CHECK_MAX_HOUR || (c.day[dKey] || 0) >= LW.CHECK_MAX_DAY) return {result: 'limit'};
     const used = lwUsed_(props);
@@ -504,7 +505,7 @@ function lightningPace() {
     const R = LW.REGIONS[r], day = Utilities.formatDate(now, R.tz, 'yyyy-MM-dd');
     const hrs = f && f.regions && f.regions[r] && f.regions[r][day];
     console.log(`${R.name}${R.suspended ? ' (suspended)' : ''}: rain/storm hours today ${hrs ? (hrs.length ? hrs.join(', ') : 'none') : 'unknown'} → ` +
-      (lwStormy_(props, r, now, cells) ? 'every 10 minutes (5 within 50 km)' : 'about hourly'));
+      (lwStormy_(props, r, now, cells) ? 'every 20 minutes (10 within 50 km)' : 'about hourly'));
   });
 }
 
