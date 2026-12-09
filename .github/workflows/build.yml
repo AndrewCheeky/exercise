@@ -54,3 +54,16 @@ jobs:
       - id: deployment_retry
         if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
+      - name: Refresh the home page's "Today at a glance"
+        # Starts islandsoutside.com's glance workflow with the forecast just published (GitHub's own timer there is unreliable).
+        # Needs the repository secret HOME_DISPATCH_TOKEN: a fine-grained token for AndrewCheeky/islandsoutside with
+        # "Actions: Read and write" only. Without it this step does nothing; the home page keeps its own schedule.
+        env:
+          TOKEN: ${{ secrets.HOME_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "HOME_DISPATCH_TOKEN not set – skipped"; exit 0; fi
+          code=$(curl -s -o /tmp/r.txt -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/AndrewCheeky/islandsoutside/actions/workflows/glance.yml/dispatches \
+            -d '{"ref":"main"}')
+          if [ "$code" = 204 ]; then echo "Home page refresh started"; else echo "::warning::Home page refresh not started (HTTP $code): $(head -c 200 /tmp/r.txt)"; fi
