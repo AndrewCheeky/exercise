@@ -373,9 +373,10 @@ async function main() {
   await writeFile(resolve(OUT, 'data', 'places.json'), JSON.stringify({generatedAt: result.generatedAt,
     places: result.locations.map(l => ({t: l.territory || 'JM', key: l.key, name: l.name, sport: l.sport, lat: l.lat, lon: l.lon,
       ...(mainKeys.has((l.territory || 'JM') + '|' + l.key) ? {main: 1} : {})}))}));
-  // Hours with rain or thunderstorms forecast at any place on each island, for the lightning watch's pace
-  // (checks every 10 minutes around those hours, hourly otherwise). A day listed with no hours = dry all day.
-  const wet = r => r.code >= 95 || (((r.code >= 61 && r.code <= 67) || (r.code >= 80 && r.code <= 82)) && (r.pop ?? 100) >= 30);
+  // Hours with thunderstorms forecast (or showers with a 60%+ chance) at any place on each island, for the lightning
+  // watch's pace (every 20 minutes around those hours, hourly otherwise). Ordinary rain doesn't count: it rarely brings
+  // lightning, and with 25 places it made almost every showery day "stormy". A day listed with no hours = no storms.
+  const wet = r => r.code >= 95 || (r.code >= 80 && r.code <= 82 && (r.pop ?? 100) >= 60);
   const risk = {generatedAt: result.generatedAt, regions: {}};
   for (const l of result.locations) {
     const reg = risk.regions[l.territory || 'JM'] ||= {};
@@ -386,6 +387,7 @@ async function main() {
   }
   Object.values(risk.regions).forEach(reg => Object.values(reg).forEach(hrs => hrs.sort((a, b) => a - b)));
   await writeFile(resolve(OUT, 'data', 'storm-risk.json'), JSON.stringify(risk));
+  console.log('STORM HOURS (lightning watch pace): ' + Object.entries(risk.regions).map(([k, v]) => k + ' ' + Object.entries(v).slice(0, 3).map(([d, h]) => d.slice(5) + ':' + h.length).join(' ')).join(' | '));
   // Events calendar (approved events from the sheet's events tab): data/events.json, Events pages, "Coming up" strips.
   let ev = {strip: () => '', pages: []};
   try {
