@@ -70,8 +70,8 @@ const LW = {
   ACTIVE_GAP_MIN: 9,                              // with lightning near a watched place: ≈ every 10 min (was every 5)
   QUIET_GAP_MIN: 19,                              // rain or storms forecast, no lightning near: ≈ every 20 min (was 10)
   CALM_GAP_MIN: 59,                               // …and this long (≈ hourly) when no rain or storms are forecast
-  RISK_BEFORE_H: 1,                               // forecast hours counted: from this many hours ago…
-  RISK_AHEAD_H: 2,                                // …to this many hours ahead
+  RISK_BEFORE_H: 0,                               // forecast hours counted: from this many hours ago…
+  RISK_AHEAD_H: 1,                                // …to this many hours ahead
   CHECK_GAP_MIN: 60,                              // "Check now": once per place per this many minutes (all visitors)
   CHECK_MAX_HOUR: 4,                              // …and at most this many per island per hour
   CHECK_MAX_DAY: 24,                              // …and per day
@@ -476,6 +476,8 @@ function lwStormy_(props, r, now, cells) {
   const hour = Number(Utilities.formatDate(now, R.tz, 'H'));
   const hrs = days[Utilities.formatDate(now, R.tz, 'yyyy-MM-dd')];
   if (!hrs) return true;
+  // Fast pace from RISK_AHEAD_H hours before a forecast storm hour until that hour ends (RISK_BEFORE_H = 0),
+  // so one storm hour costs about 2 hours of 20-minute checks. Lightning actually seen still speeds things up at once.
   return hrs.some(h => h >= hour - LW.RISK_BEFORE_H && h <= hour + LW.RISK_AHEAD_H);
 }
 
