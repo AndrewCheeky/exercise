@@ -115,7 +115,9 @@ function pageHtml(p, ctx) {
   const d0 = loc.days[0]; if (!d0) return null;
   const today = swim ? swimToday(loc, d0) : landToday(loc, d0);
   const what = swim ? (sea ? 'swim forecast' : 'pool swim forecast') : 'run, walk and ride forecast';
-  const title = `${loc.name} ${what} today | ${t.brand} We Outside`;
+  // Search engines cut titles past about 60–70 characters: use the longest version that fits in 65.
+  const title = [`${loc.name} ${what} today | ${t.brand} We Outside`, `${loc.name} ${what} | ${t.brand} We Outside`,
+    `${loc.name} ${what} today | We Outside`, `${loc.name} ${what} | We Outside`, `${loc.name} ${what}`].find(x => x.length <= 65) || `${loc.name} ${what}`;
   const h1 = `${loc.name} ${what}`;
   const where = [loc.area, t.name].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ');
   const desc = `${loc.name}${loc.area ? ', ' + loc.area : ''}: morning and evening ${swim ? 'swim' : 'running and cycling'} scores out of 10 for today and the next five days` +
