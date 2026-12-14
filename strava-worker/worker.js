@@ -9,6 +9,9 @@
 //   Secrets       STRAVA_CLIENT_SECRET  (from strava.com/settings/api)
 //                 WEBHOOK_VERIFY        (any long random text; Strava echoes it when the webhook is set up)
 //                 ADMIN_KEY             (any long random text; unlocks /admin)
+//   Variable      WEBHOOK_URL           (optional) where Strava sends events, e.g. https://strava-weather.<you>.workers.dev/webhook.
+//                                       Use the workers.dev address when Cloudflare's bot protection on islandsoutside.com
+//                                       challenges Strava's servers (they send no browser name).
 
 const SITE = 'https://active.islandsoutside.com/';
 const BASE = 'https://strava.islandsoutside.com';
@@ -174,7 +177,7 @@ async function admin(req, env) {
   if (!env.ADMIN_KEY || f.get('key') !== env.ADMIN_KEY) return html(form + '<p>Wrong key.</p>', 403);
   const auth = {client_id: env.STRAVA_CLIENT_ID, client_secret: env.STRAVA_CLIENT_SECRET};
   if (f.get('do') === 'subscribe') {
-    const r = await fetch('https://www.strava.com/api/v3/push_subscriptions', {method: 'POST', body: new URLSearchParams({...auth, callback_url: BASE + '/webhook', verify_token: await verifyToken(env)})});
+    const r = await fetch('https://www.strava.com/api/v3/push_subscriptions', {method: 'POST', body: new URLSearchParams({...auth, callback_url: env.WEBHOOK_URL || BASE + '/webhook', verify_token: await verifyToken(env)})});
     const t = await r.text(); let id = null; try { id = JSON.parse(t).id; } catch {}
     if (id) await env.STRAVA.put('subscription', String(id));
     return html(form + `<div class="card"><b>${r.ok ? 'Webhook set up ✓ (id ' + esc(id) + ')' : 'Strava said HTTP ' + r.status}</b><pre>${esc(t.slice(0, 500))}</pre></div>`);
