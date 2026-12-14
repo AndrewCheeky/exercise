@@ -6,7 +6,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: {node-version: 22}
-      - run: node linkcheck.mjs
+      - run: |
+          for u in "https://strava.islandsoutside.com/" "https://strava.islandsoutside.com/webhook?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=abc" "https://strava.islandsoutside.com/admin"; do
+            echo "=== $u"; curl -sS -m 20 -o /tmp/b -D /tmp/h -A "Strava/1.0" "$u" || echo "curl failed: $?"; head -12 /tmp/h; head -c 300 /tmp/b; echo; done
+          echo "=== DNS"; getent hosts strava.islandsoutside.com || echo "no DNS"
