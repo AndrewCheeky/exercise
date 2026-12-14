@@ -66,9 +66,16 @@ async function token(env, extra) {
   return r.json();
 }
 
+// The token sent to Strava: a hex digest of WEBHOOK_VERIFY, so symbols in the secret (+ & % # …) can't be changed
+// on the round trip through Strava's request (that made the first webhook set-up fail with "does not return 200").
+async function verifyToken(env) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('strava-webhook:' + (env.WEBHOOK_VERIFY || env.STRAVA_CLIENT_SECRET)));
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
+}
+
 // Strava calls GET /webhook once when the subscription is created, and expects the challenge back.
-function verify(url, env) {
-  if (url.searchParams.get('hub.mode') === 'subscribe' && url.searchParams.get('hub.verify_token') === env.WEBHOOK_VERIFY)
+async function verify(url, env) {
+  if (url.searchParams.get('hub.mode') === 'subscribe' && url.searchParams.get('hub.verify_token') === await verifyToken(env))
     return json({'hub.challenge': url.searchParams.get('hub.challenge')});
   return json({error: 'forbidden'}, 403);
 }
@@ -167,7 +174,7 @@ async function admin(req, env) {
   if (!env.ADMIN_KEY || f.get('key') !== env.ADMIN_KEY) return html(form + '<p>Wrong key.</p>', 403);
   const auth = {client_id: env.STRAVA_CLIENT_ID, client_secret: env.STRAVA_CLIENT_SECRET};
   if (f.get('do') === 'subscribe') {
-    const r = await fetch('https://www.strava.com/api/v3/push_subscriptions', {method: 'POST', body: new URLSearchParams({...auth, callback_url: BASE + '/webhook', verify_token: env.WEBHOOK_VERIFY})});
+    const r = await fetch('https://www.strava.com/api/v3/push_subscriptions', {method: 'POST', body: new URLSearchParams({...auth, callback_url: BASE + '/webhook', verify_token: await verifyToken(env)})});
     const t = await r.text(); let id = null; try { id = JSON.parse(t).id; } catch {}
     if (id) await env.STRAVA.put('subscription', String(id));
     return html(form + `<div class="card"><b>${r.ok ? 'Webhook set up ✓ (id ' + esc(id) + ')' : 'Strava said HTTP ' + r.status}</b><pre>${esc(t.slice(0, 500))}</pre></div>`);
