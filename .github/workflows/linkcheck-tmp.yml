@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          U="https://strava.islandsoutside.com/webhook?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=abc"
+          U="https://strava-weather.andrew-f9f.workers.dev/webhook?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=abc"
           for ua in "" "Ruby" "Strava Webhook"; do echo "=== UA [$ua]"; curl -sS -m 20 -o /tmp/b -w '%{http_code}\n' -H "User-Agent: $ua" "$U"; head -c 200 /tmp/b; echo; done
           echo "=== no UA header at all"; curl -sS -m 20 -o /tmp/b -w '%{http_code}\n' -H "User-Agent:" "$U"; head -c 200 /tmp/b; echo
           echo "=== HTTP/1.1"; curl -sS --http1.1 -m 20 -o /tmp/b -w '%{http_code}\n' -H "User-Agent:" "$U"; head -c 200 /tmp/b; echo
