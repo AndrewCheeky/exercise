@@ -285,7 +285,7 @@ async function islandPages(result, evStrip = () => '', placeLinks = () => '') {
       .replace('<!--SEO-->', result ? seoSummary(code, t, locsT, result.generatedAt, placeLinks(code)) : '')
       .replace('<!--EVENTS-->', evStrip(code))
       .replace('<!--ISLANDS-->', (places.length ? `<p class="places-covered">Forecasts for ${places.length} places in ${escH(t.name)}: ${escH(places.join(', '))}.</p>\n` : '') + '<!--ISLANDS-->')
-      .replace(/Jamaica We Outside/g, `${t.brand} We Outside`).replace(/around Jamaica/g, `around ${t.name}`)
+      .replace('Jamaica outdoor weather: best time', `${t.name} outdoor weather: best time`).replace(/Jamaica We Outside/g, `${t.brand} We Outside`).replace(/around Jamaica/g, `around ${t.name}`)
       .replace('JAMAICA <i>WE</i> <b>OUTSIDE</b>', `${t.brand.toUpperCase()} <i>WE</i> <b>OUTSIDE</b>`)
       .replace('aria-label="Jamaica We Outside home"', `aria-label="${t.brand} We Outside home"`)
       .replace('<meta name="theme-color" content="#242428">', `<meta name="theme-color" content="${t.theme}">`)
