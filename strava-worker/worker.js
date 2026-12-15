@@ -9,6 +9,7 @@
 //   Secrets       STRAVA_CLIENT_SECRET  (from strava.com/settings/api)
 //                 WEBHOOK_VERIFY        (any long random text; Strava echoes it when the webhook is set up)
 //                 ADMIN_KEY             (any long random text; unlocks /admin)
+//   Variable      PRAISE_LINE           (optional) set to off to leave out the encouragement line
 //   Variable      WEBHOOK_URL           (optional) where Strava sends events, e.g. https://strava-weather.<you>.workers.dev/webhook.
 //                                       Use the workers.dev address when Cloudflare's bot protection on islandsoutside.com
 //                                       challenges Strava's servers (they send no browser name).
@@ -49,7 +50,7 @@ function home() {
 Outdoor score at the start: 9/10 (go) · near Cherry Gardens
 ${MARK}</pre>
 <p><a class="btn" href="/connect">Connect with Strava</a></p>
-<small>Your own description text is kept. Indoor, virtual and manual activities are skipped. We store only your Strava athlete ID and the access keys Strava gives us, to update your activities; nothing else. Disconnect any time in Strava: Settings → My Apps → Revoke Access.</small></div>`);
+<small>Your own description text is kept. Indoor, virtual and manual activities are skipped. We store only your Strava athlete ID, the access keys Strava gives us, and a 60-day summary of your activities (date, sport, distance, time and average speed, for the encouragement line); no routes or maps. Disconnect any time in Strava: Settings → My Apps → Revoke Access.</small></div>`);
 }
 
 async function callback(url, env) {
@@ -111,10 +112,86 @@ async function stamp(env, athleteId, activityId) {
   if (String(act.description || '').includes(MARK)) return;
   const lines = await weatherLines(act);
   if (!lines) return;
+  // One encouragement line above the sign-off, from the effort, the weather and the athlete's last 60 days.
+  if (!/^(off|false|0|no)$/i.test(String(env.PRAISE_LINE || ''))) {
+    try {
+      const hist = await history(env, athleteId, api, act.id);
+      const line = praise(act, lines.wx || {}, hist);
+      if (line) lines.splice(lines.length - 1, 0, line);
+      await remember(env, athleteId, hist, act);
+    } catch (e) { console.log('PRAISE', e.message); }
+  }
   const description = (act.description ? act.description.trimEnd() + '\n\n' : '') + lines.join('\n');
   const u = await api('/activities/' + activityId, {method: 'PUT', headers: {'content-type': 'application/json'}, body: JSON.stringify({description})});
   if (!u.ok) throw Error('update HTTP ' + u.status + ' ' + (await u.text()).slice(0, 200));
 }
+
+// ---- The encouragement line ----
+// History: per athlete, the last 60 days of activities as {id, d (date), g (sport group), km, min, kmh}. No routes.
+const GROUP = t => /Ride|Cycl|Velomobile|Handcycle/.test(t) ? 'ride' : /Swim/.test(t) ? 'swim' : /Run/.test(t) ? 'run' : /Walk|Hike/.test(t) ? 'walk' : 'other';
+const NOUN = {ride: 'ride', run: 'run', swim: 'swim', walk: 'walk', other: 'session'};
+const BIG = {ride: 40, run: 10, swim: 1.5, walk: 8, other: 10};   // km that count as a solid session with no history
+const KEEP_DAYS = 60;
+const slim = a => ({id: a.id, d: String(a.start_date_local || '').slice(0, 10), g: GROUP(a.sport_type || a.type || ''),
+  km: +((a.distance || 0) / 1000).toFixed(2), min: Math.round((a.moving_time || 0) / 60), kmh: +((a.average_speed || 0) * 3.6).toFixed(1)});
+
+async function history(env, athleteId, api, currentId) {
+  const raw = await env.STRAVA.get('hist:' + athleteId);
+  if (raw) return JSON.parse(raw);
+  // First time: read the last 60 days from Strava once (one request), so comparisons work straight away.
+  const after = Math.floor(Date.now() / 1000) - KEEP_DAYS * 86400;
+  const r = await api('/athlete/activities?' + new URLSearchParams({after: String(after), per_page: '100'}));
+  const list = r.ok ? await r.json() : [];
+  return {acts: (Array.isArray(list) ? list : []).filter(a => a.id !== currentId && !a.trainer && !a.manual).map(slim)};
+}
+async function remember(env, athleteId, hist, act) {
+  const cut = new Date(Date.now() - KEEP_DAYS * 86400000).toISOString().slice(0, 10);
+  const acts = (hist.acts || []).filter(a => a.d >= cut && a.id !== act.id).concat([slim(act)]).slice(-200);
+  await env.STRAVA.put('hist:' + athleteId, JSON.stringify({acts}));
+}
+
+function praise(act, wx, hist) {
+  const me = slim(act), g = me.g, noun = NOUN[g];
+  if (!me.km && !me.min) return '';
+  const pick = xs => xs[Math.abs(Number(act.id) || 0) % xs.length];   // varies by activity, same every time for one activity
+  const dist = g === 'swim' ? `${Math.round(me.km * 1000).toLocaleString('en')} m` : `${me.km >= 10 ? Math.round(me.km) : Number(me.km.toFixed(1))} km`;
+  // How tough was the weather? The first phrase that applies.
+  const wet = wx.code >= 95 ? 'thunder around' : wx.mm >= 0.2 ? 'rain' : (wx.code >= 51 || wx.pop >= 60) ? 'showers about' : '';
+  const hard = [wet, wx.feels >= 33 ? `a ${Math.round(wx.feels)}°C feels-like` : '', wx.gust >= 30 ? `gusts to ${Math.round(wx.gust)} km/h` : '',
+    wx.rh >= 85 && wx.feels >= 28 ? `${wx.rh}% humidity` : '', wx.score != null && wx.score <= 4 ? `a ${wx.score}/10 forecast` : ''].filter(Boolean);
+  const tough = hard.length > 0 && (wx.score == null || wx.score <= 5 || !!wet);
+  const nice = wx.score != null && wx.score >= 8 && !hard.length;
+  const cond = hard.slice(0, 2).join(' and ');
+  // Compared with the athlete's own recent sessions of the same sport.
+  const same = (hist.acts || []).filter(a => a.g === g && a.id !== me.id && a.km > 0);
+  let personal = '';
+  if (same.length >= 3) {
+    const longer = same.filter(a => a.km >= me.km).sort((a, b) => b.d.localeCompare(a.d))[0];
+    const avg = same.reduce((t, a) => t + a.kmh, 0) / same.length;
+    const median = same.map(a => a.km).sort((a, b) => a - b)[Math.floor(same.length / 2)];
+    if (!longer) personal = `your longest ${noun} in ${KEEP_DAYS} days (${dist})`;
+    else {
+      const weeks = Math.floor((Date.parse(me.d) - Date.parse(longer.d)) / (7 * 86400000));
+      if (weeks >= 3 && me.km >= median * 1.2) personal = `your longest ${noun} in ${weeks} weeks (${dist})`;
+      else if (g !== 'swim' && avg > 0 && me.kmh >= avg * 1.08 && me.km >= median * 0.7) personal = `${(me.kmh - avg).toFixed(1)} km/h quicker than your recent average`;
+    }
+  }
+  const big = me.km >= BIG[g] || (act.suffer_score || 0) >= 150 || (!!personal && /longest/.test(personal));
+  const prs = act.pr_count || 0, pr = `${prs} PR${prs === 1 ? '' : 's'}`;
+  const hourLocal = Number(String(act.start_date_local || '').slice(11, 13));
+  const early = wx.up != null ? hourLocal < wx.up : hourLocal < 6;
+  if (prs && tough) return `🏆 ${pr} with ${cond}. ${pick(['Seriously impressive.', 'That\'s amazing!', 'Awesome job!'])}`;
+  if (prs && nice) return `⭐ Perfect conditions and you used them: ${pr}! ${pick(['Great ' + noun + '.', 'Awesome job.'])}`;
+  if (prs) return `🏆 ${pr} today. ${pick(['Awesome job!', 'Great work!', 'That\'s the way!'])}`;
+  if (tough && personal) return `🔥 ${cap(cond)}, plus ${personal}. ${pick(['That\'s amazing!', 'Respect.', 'Huge effort!'])}`;
+  if (tough && big) return `💪 ${cap(cond)}, and you still did ${dist}. ${pick(['Awesome job.', 'That\'s amazing!', 'Strong work.'])}`;
+  if (personal) return `⭐ ${nice ? 'Perfect conditions and ' : ''}${personal}. ${pick(['Great ' + noun + '!', 'Awesome job!', 'Nice work!'])}`;
+  if (tough) return `💪 ${cap(cond)} didn't stop you: ${dist}. ${pick(['Good job.', 'Nice one.', 'Well done.'])}`;
+  if (early) return `🌅 Up before the sun for ${dist}. ${pick(['Good job.', 'Strong start.', 'Nice one.'])}`;
+  if (big || nice) return `👍 ${dist}${nice ? ' on a lovely day' : ''}. ${pick(['Nice work.', 'Good job.', 'Great ' + noun + '.'])}`;
+  return `🙂 ${pick(['Every km counts.', 'Good to get out.', 'Consistency wins.'])} Nice one.`;
+}
+const cap = x => x ? x[0].toUpperCase() + x.slice(1) : x;
 
 // ---- The weather lines ----
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -153,7 +230,9 @@ async function weatherLines(act) {
         const up = day.sunrise ? Number(day.sunrise.slice(0, 2)) : 6, down = day.sunset ? Number(day.sunset.slice(0, 2)) : 18;
         const best = day.hourly.filter(h => h.s != null && Number(h.t.slice(0, 2)) >= up - (swim ? 0 : 1) && Number(h.t.slice(0, 2)) <= down - 1).sort((a, b) => b.s - a.s || a.t.localeCompare(b.t))[0];
         if (best && row.s < 7 && best.s >= row.s + 2) l2 += ` · best hour that day: ${hour12(Number(best.t.slice(0, 2)))} (${best.s}/10)`;
-        return [l1, l2, MARK];
+        const out = [l1, l2, MARK];
+        out.wx = {score: row.s, feels: row.feels, gust: row.gust, rh: row.rh, code: row.code, mm: row.mm, pop: row.pop, up};
+        return out;
       }
     } catch (e) { console.log('SITE DATA', e.message); }
   }
@@ -165,7 +244,9 @@ async function weatherLines(act) {
   if (i < 0) return null;
   const v = k => (H[k] || [])[i];
   const [icon, rain] = sky(v('weather_code'), v('precipitation'), v('precipitation_probability'));
-  return [`${icon} ${r0(v('temperature_2m'))}°C, feels like ${r0(v('apparent_temperature'))}°C · humidity ${v('relative_humidity_2m')}% · ${dirName(v('wind_direction_10m'))} wind ${r0(v('wind_speed_10m'))} km/h${v('wind_gusts_10m') > v('wind_speed_10m') + 12 ? `, gusts ${r0(v('wind_gusts_10m'))}` : ''} · ${rain}`, MARK];
+  const out = [`${icon} ${r0(v('temperature_2m'))}°C, feels like ${r0(v('apparent_temperature'))}°C · humidity ${v('relative_humidity_2m')}% · ${dirName(v('wind_direction_10m'))} wind ${r0(v('wind_speed_10m'))} km/h${v('wind_gusts_10m') > v('wind_speed_10m') + 12 ? `, gusts ${r0(v('wind_gusts_10m'))}` : ''} · ${rain}`, MARK];
+  out.wx = {score: null, feels: v('apparent_temperature'), gust: v('wind_gusts_10m'), rh: v('relative_humidity_2m'), code: v('weather_code'), mm: v('precipitation'), pop: v('precipitation_probability'), up: null};
+  return out;
 }
 
 // ---- Admin: set up (or check) the Strava webhook. POST only, key typed into the form. ----
