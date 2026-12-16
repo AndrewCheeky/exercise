@@ -46,8 +46,8 @@ export default {
 function home() {
   return html(`<h1>Weather on your Strava activities</h1>
 <div class="card"><p>Connect once and each new run, ride or swim gets a short weather note under your own description: the conditions where and when you started, and in Jamaica, the Cayman Islands, Barbados, Trinidad and Tobago and Grenada, the <a href="https://islandsoutside.com/">islandsoutside.com</a> outdoor score for that hour.</p>
-<pre>☀️ 24°C, feels like 26°C · humidity 82% · NE wind 9 km/h · dry
-Outdoor score at the start: 9/10 (go) · near Cherry Gardens
+<pre>🌅 Up before the sun for 32 km. Strong start.
+9/10 (go): ☀️ 24°C, feels like 26°C · humidity 82% · NE wind 9 km/h · dry · near Cherry Gardens
 ${MARK}</pre>
 <p><a class="btn" href="/connect">Connect with Strava</a></p>
 <small>Your own description text is kept. Indoor, virtual and manual activities are skipped. We store only your Strava athlete ID, the access keys Strava gives us, and a 60-day summary of your activities (date, sport, distance, time and average speed, for the encouragement line); no routes or maps. Disconnect any time in Strava: Settings → My Apps → Revoke Access.</small></div>`);
@@ -117,7 +117,7 @@ async function stamp(env, athleteId, activityId) {
     try {
       const hist = await history(env, athleteId, api, act.id);
       const line = praise(act, lines.wx || {}, hist);
-      if (line) lines.splice(lines.length - 1, 0, line);
+      if (line) lines.unshift(line);
       await remember(env, athleteId, hist, act);
     } catch (e) { console.log('PRAISE', e.message); }
   }
@@ -226,11 +226,12 @@ async function weatherLines(act) {
         let l1;
         if (swim && row.sst != null) l1 = `🌊 Sea ${r0(row.sst)}°C · waves ${Number(row.wave).toFixed(1)} m · ${dirName(row.dir)} wind ${r0(row.wind)} km/h · ${rain}`;
         else l1 = `${icon} ${r0(row.temp)}°C, feels like ${r0(row.feels)}°C · humidity ${row.rh}% · ${dirName(row.dir)} wind ${r0(row.wind)} km/h${row.gust > row.wind + 12 ? `, gusts ${r0(row.gust)}` : ''} · ${rain}${row.uv >= 8 ? ` · UV ${r0(row.uv)}` : ''}`;
-        let l2 = `${swim ? 'Swim' : 'Outdoor'} score at the start: ${row.s}/10 (${BAND(row.s)}) · near ${place.name}`;
+        // One line: score first, then the conditions, then where.  e.g. "7/10 (go): ☀️ 26°C, feels like 30°C · … · near Cherry Gardens"
+        let l2 = ` · near ${place.name}`;
         const up = day.sunrise ? Number(day.sunrise.slice(0, 2)) : 6, down = day.sunset ? Number(day.sunset.slice(0, 2)) : 18;
         const best = day.hourly.filter(h => h.s != null && Number(h.t.slice(0, 2)) >= up - (swim ? 0 : 1) && Number(h.t.slice(0, 2)) <= down - 1).sort((a, b) => b.s - a.s || a.t.localeCompare(b.t))[0];
         if (best && row.s < 7 && best.s >= row.s + 2) l2 += ` · best hour that day: ${hour12(Number(best.t.slice(0, 2)))} (${best.s}/10)`;
-        const out = [l1, l2, MARK];
+        const out = [`${row.s}/10 (${BAND(row.s)}): ${l1}${l2}`, MARK];
         out.wx = {score: row.s, feels: row.feels, gust: row.gust, rh: row.rh, code: row.code, mm: row.mm, pop: row.pop, up};
         return out;
       }
