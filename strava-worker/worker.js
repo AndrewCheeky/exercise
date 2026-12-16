@@ -47,7 +47,7 @@ function home() {
   return html(`<h1>Weather on your Strava activities</h1>
 <div class="card"><p>Connect once and each new run, ride or swim gets a short weather note under your own description: the conditions where and when you started, and in Jamaica, the Cayman Islands, Barbados, Trinidad and Tobago and Grenada, the <a href="https://islandsoutside.com/">islandsoutside.com</a> outdoor score for that hour.</p>
 <pre>🌅 Up before the sun for 32 km. Strong start.
-9/10 (go): ☀️ 24°C, feels like 26°C · humidity 82% · NE wind 9 km/h · dry · near Cherry Gardens
+9/10 (great): ☀️ 24°C, feels like 26°C · humidity 82% · NE wind 9 km/h · dry · near Cherry Gardens
 ${MARK}</pre>
 <p><a class="btn" href="/connect">Connect with Strava</a></p>
 <small>Your own description text is kept. Indoor, virtual and manual activities are skipped. We store only your Strava athlete ID, the access keys Strava gives us, and a 60-day summary of your activities (date, sport, distance, time and average speed, for the encouragement line); no routes or maps. Disconnect any time in Strava: Settings → My Apps → Revoke Access.</small></div>`);
@@ -198,7 +198,8 @@ const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const dirName = d => d == null ? '' : DIRS[Math.round(((d % 360) + 360) % 360 / 45) % 8];
 const r0 = x => Math.round(x);
 const hour12 = h => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
-const BAND = s => s >= 7 ? 'go' : s >= 5 ? 'take care' : 'skip it';
+// After the fact, so no instructions: how the conditions were, not whether to go.
+const BAND = s => s >= 9 ? 'great' : s >= 7 ? 'good' : s >= 5 ? 'fair' : 'rough, hope it was worth it 🙂';
 function sky(code, mm, pop) {
   if (code >= 95) return ['⛈', 'thunderstorms around'];
   if (mm >= 0.2) return ['🌧', 'raining'];
