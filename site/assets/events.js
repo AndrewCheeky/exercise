@@ -15,7 +15,7 @@
   let all = [], filter = 'all', showClosed = store.get('ev.closed') !== 'hide', sel = null, ym = today.slice(0, 7);
 
   const tally = id => {
-    if (!TALLY || /^(localhost|127\.)/.test(location.hostname)) return;
+    if (!TALLY || navigator.webdriver||/bot|crawl|spider|slurp|headless|lighthouse|pagespeed|inspectiontool|preview|facebookexternalhit/i.test(navigator.userAgent||'') || /^(localhost|127\.)/.test(location.hostname)) return;
     const q = new URLSearchParams({action: 'tally', t: ISL, m: 'events', p: id, k: 'reg'});
     try { fetch(`${TALLY}?${q}`, {mode: 'no-cors', keepalive: true, credentials: 'omit'}).catch(() => {}); } catch {}
   };

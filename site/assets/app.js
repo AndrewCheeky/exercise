@@ -533,7 +533,8 @@
   window.FB_CONTEXT = () => { const L = loc(); return {island: TERR, mode, place: L ? L.key : ''}; };
   function tally(kind) {
     const L = loc();
-    if (!TALLY_URL || !L || /^(localhost|127\.)/.test(location.hostname)) return;
+    // Search-engine crawlers and test browsers run the app too: never count them.
+    if (!TALLY_URL || !L || navigator.webdriver||/bot|crawl|spider|slurp|headless|lighthouse|pagespeed|inspectiontool|preview|facebookexternalhit/i.test(navigator.userAgent||'') || /^(localhost|127\.)/.test(location.hostname)) return;
     const id = [TERR, mode, L.key, kind].join('|');
     if (tallied.has(id)) return;
     tallied.add(id);
